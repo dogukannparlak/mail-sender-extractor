@@ -7,6 +7,8 @@ from the senders you pick, with an undo for the last delete. It also lists every
 a sender keeps mailing after you unsubscribed, and keeps a log of what you did. The interface is available in **English** and
 **Türkçe**. It runs only on your own machine (`localhost`); nothing is sent anywhere except Gmail's own API.
 
+> 🤖 **Tip:** You can ask an AI agent (e.g. Claude Code, Codex) to do the Google Cloud setup for you. Do the Google sign-in and consent screens yourself, and don't paste the contents of your `client_secret_….json` into the chat.
+
 ![Sender list in demo mode](doc/screenshots/main.png)
 
 ## Highlights

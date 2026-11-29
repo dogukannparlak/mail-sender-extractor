@@ -8,6 +8,8 @@ linkleriyle listeler, abonelikten çıktığın bir gönderen mail atmaya devam 
 **English** ve **Türkçe** olarak kullanılabilir. Yalnız kendi bilgisayarında (`localhost`) çalışır; Gmail'in kendi API'si dışında
 hiçbir yere veri gitmez.
 
+> 🤖 **Öneri:** Google Cloud kurulumunu bir yapay zeka ajanına (ör. Claude Code, Codex) yaptırabilirsin. Google girişini ve izin onaylarını kendin yap; `client_secret_….json` içeriğini sohbette paylaşma.
+
 ![Demo modunda gönderen listesi](screenshots/main.png)
 
 ## Öne çıkanlar
