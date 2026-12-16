@@ -24,7 +24,8 @@ bp = Blueprint('tools', __name__)
 RESOURCE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HELP_PAGES = ['README', 'setup', 'features', 'configuration', 'architecture', 'development']
 # Ayarlar sayfasından değiştirilebilen .env anahtarları (PORT/DEMO/hesap yolları dosyada elle kalır).
-EDITABLE = ('LANGUAGE', 'DEFAULT_SCOPE', 'GMAIL_QUOTA_PER_MINUTE', 'COMPACT_FILES', 'CHECK_ON_OPEN')
+EDITABLE = ('LANGUAGE', 'DEFAULT_SCOPE', 'GMAIL_QUOTA_PER_MINUTE', 'COMPACT_FILES', 'CHECK_ON_OPEN',
+            'RUN_IN_BACKGROUND', 'BACKGROUND_CHECK_MINUTES')
 
 
 def downloads_dir():
@@ -67,7 +68,9 @@ def current_values():
     s = config.settings
     return {'LANGUAGE': s.language, 'DEFAULT_SCOPE': s.default_scope,
             'GMAIL_QUOTA_PER_MINUTE': str(s.quota_per_minute), 'COMPACT_FILES': '1' if s.compact_files else '0',
-            'CHECK_ON_OPEN': '1' if s.check_on_open else '0'}
+            'CHECK_ON_OPEN': '1' if s.check_on_open else '0',
+            'RUN_IN_BACKGROUND': '1' if s.run_in_background else '0',
+            'BACKGROUND_CHECK_MINUTES': str(s.background_check_minutes)}
 
 
 @bp.route('/settings')
@@ -93,6 +96,7 @@ def api_settings():
     s.language, s.default_scope = candidate.language, candidate.default_scope
     s.quota_per_minute, s.compact_files = candidate.quota_per_minute, candidate.compact_files
     s.check_on_open = candidate.check_on_open
+    s.run_in_background, s.background_check_minutes = candidate.run_in_background, candidate.background_check_minutes
     from . import web
     web.DEFAULT_SCOPE = candidate.default_scope
     storage.COMPACT = candidate.compact_files
@@ -193,3 +197,21 @@ def help_page(name='README'):
 @bp.route('/help-img/<path:filename>')
 def help_image(filename):
     return send_from_directory(os.path.join(_doc_dir(), 'screenshots'), filename)
+
+
+@bp.route('/api/login-item', methods=['GET', 'POST'])
+def api_login_item():
+    """Oturum açılışında başlatma (yalnız masaüstü uygulamasında anlamlı): GET durum, POST {"enabled": bool}."""
+    from . import menubar
+    from .i18n import current_language
+    language = 'tr' if current_language() == 'tr' else 'en'
+    if request.method == 'POST':
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get('enabled'), bool):
+            return _json_error(t('err.unexpected'))
+        error = menubar.set_login_item(body['enabled'])
+        if error:
+            return _json_error(menubar.TEXTS[language]['login_failed'].format(error=error))
+    status = menubar.login_item_status()
+    return jsonify({'enabled': status == menubar.LOGIN_ENABLED, 'available': status != menubar.LOGIN_NOT_FOUND,
+                    'note': menubar.login_item_note(status, language)})

@@ -1,7 +1,8 @@
 """macOS penceresi: aynı yerel Flask sunucusunu kendi penceresinde açar (tarayıcı gerekmez).
 
-Sunucu yalnız 127.0.0.1'de, boş bir portta başlar; pencere kapanınca sunucu da durur.
-Gerekli ek paket: pywebview (requirements-desktop.txt).
+Sunucu yalnız 127.0.0.1'de, boş bir portta başlar. Menü çubuğunda bir simge durur (menubar.py); "arka planda çalış"
+açıksa pencere kapatılınca uygulama kapanmaz, gizlenir. Çıkış: ⌘Q ya da menü çubuğundaki "Çık"; sunucu o zaman durur.
+Gerekli ek paketler: pywebview ve pyobjc-framework-ServiceManagement (requirements-desktop.txt).
 """
 import os
 import sys
@@ -81,11 +82,26 @@ def main():
     server = make_server('127.0.0.1', 0, app, threaded=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{server.server_port}/'
+    language = menu_language(settings.language)
     try:
         window = webview.create_window(TITLE, url, width=1280, height=840, min_size=(900, 600))
-        webview.start(menu=build_menu(window, menu_language(settings.language)))
+        webview.start(lambda: _start_menubar(window, url, language, settings), menu=build_menu(window, language))
     finally:
         server.shutdown()
+
+
+def _start_menubar(window, url, language, settings):
+    """webview.start'ın arka plan iş parçacığında çağrılır; menü çubuğu ana iş parçacığında kurulur."""
+    from PyObjCTools import AppHelper
+    from . import accounts, menubar, web
+
+    def check_all():
+        return [web._check_account(name, language) for name in accounts.list_accounts()]
+
+    def scan_all():
+        window.load_url(url + '?scan=all')  # ana sayfa açılınca bütün hesapları tarar (main.js)
+
+    AppHelper.callAfter(menubar.install, window, language, settings, check_all, scan_all)
 
 
 if __name__ == '__main__':

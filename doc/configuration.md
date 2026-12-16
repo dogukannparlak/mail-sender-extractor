@@ -15,6 +15,8 @@ cp .env.example .env
 | `DEMO` | `0` | `1` = demo mode with fake accounts, no Gmail |
 | `FLASK_DEBUG` | `0` | Flask debug mode (development only) |
 | `COMPACT_FILES` | `0` | `0` = the JSON files the app writes are indented and easy to read, `1` = one compact line |
+| `RUN_IN_BACKGROUND` | `1` | macOS app: `1` = closing the window keeps the app running in the menu bar; quit with ⌘Q or the menu bar's Quit |
+| `BACKGROUND_CHECK_MINUTES` | `60` | macOS app: minutes between background "Anything new?" checks (`0` = off); the result shows in the menu bar |
 | `CHECK_ON_OPEN` | `0` | `1` = run "Anything new?" for every account when the main page opens (once per window; a notice only if something is new) |
 | `CREDENTIALS_PATH` | `credentials.json` | Optional shared OAuth client; normally each account brings its own file instead |
 | `ACCOUNTS_DIR` | `accounts` | Folder with one sub-folder per account |

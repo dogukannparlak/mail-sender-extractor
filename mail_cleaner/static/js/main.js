@@ -84,4 +84,14 @@ $('useSharedClientBtn').addEventListener('click', () => {
 $('removeAccountBtn').addEventListener('click', removeAccount);
 $('reauthBtn').addEventListener('click', () => signIn({ pending: state.account, reauth: true }, state.account));
 
-loadAccounts().then(checkOnOpen).catch(err => notifyError(t('account.load_failed'), err));
+// Menü çubuğundaki "N yeni mail · tara" pencereyi /?scan=all ile açar: bütün hesaplar taranır.
+async function scanFromMenuBar() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('scan') !== 'all') return false;
+  history.replaceState(null, '', location.pathname);
+  if (state.accounts.length && !state.busy) await scanAllAccounts();
+  return true;
+}
+
+loadAccounts().then(async () => { if (!await scanFromMenuBar()) await checkOnOpen(); })
+  .catch(err => notifyError(t('account.load_failed'), err));

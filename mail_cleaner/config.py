@@ -116,6 +116,9 @@ class Settings:
         self.flask_debug = _bool('FLASK_DEBUG', get('FLASK_DEBUG', '0'))
         self.compact_files = _bool('COMPACT_FILES', get('COMPACT_FILES', '0'))
         self.check_on_open = _bool('CHECK_ON_OPEN', get('CHECK_ON_OPEN', '0'))
+        # Masaüstü uygulaması: pencere kapanınca menü çubuğunda çalışmaya devam et; arka plan kontrol aralığı (0 = kapalı).
+        self.run_in_background = _bool('RUN_IN_BACKGROUND', get('RUN_IN_BACKGROUND', '1'))
+        self.background_check_minutes = _int('BACKGROUND_CHECK_MINUTES', get('BACKGROUND_CHECK_MINUTES', '60'), 0)
         self.credentials_path = _path(get('CREDENTIALS_PATH', 'credentials.json'))
         self.accounts_dir = _path(get('ACCOUNTS_DIR', 'accounts'))
         self.language = get('LANGUAGE', '').strip().lower()  # '' = tarayıcının diline göre

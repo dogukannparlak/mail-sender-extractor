@@ -19,6 +19,14 @@ All notable changes are documented here. The format follows
   marks) and a table of earlier months.
 - Setting "Check for new mail on open" (`CHECK_ON_OPEN`, off by default): runs "Anything new?" for every account when
   the main page opens, once per window; a notice appears only when something is new.
+- macOS app: menu bar icon with "Open window", "Anything new?" (the result and new-mail count appear in the menu and
+  next to the icon; "N new mails · scan" opens the window and scans every account), the two settings below and Quit.
+- macOS app: closing the window keeps the app running in the menu bar without a Dock icon (`RUN_IN_BACKGROUND`, on by
+  default); quit with ⌘Q or the menu bar's Quit. While hidden, plain quit requests from other apps (for example
+  helpers that quit windowless apps) are refused; logout and shutdown still quit it.
+- macOS app: background "Anything new?" check every N minutes (`BACKGROUND_CHECK_MINUTES`, default 60, 0 = off).
+- macOS app: "Open at login" in the menu bar and on the Settings page (`SMAppService`, off by default; errors are
+  shown, approval in System Settings is opened when needed). When started at login the window stays hidden.
 
 ### Changed
 - CI installs Playwright and Chromium, so the browser tests run on every push instead of being skipped.

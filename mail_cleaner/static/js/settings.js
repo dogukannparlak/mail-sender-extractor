@@ -31,6 +31,8 @@ document.getElementById('settingsForm').addEventListener('submit', e => {
       LANGUAGE: language, DEFAULT_SCOPE: form.DEFAULT_SCOPE.value,
       GMAIL_QUOTA_PER_MINUTE: form.GMAIL_QUOTA_PER_MINUTE.value, COMPACT_FILES: form.COMPACT_FILES.checked ? '1' : '0',
       CHECK_ON_OPEN: form.CHECK_ON_OPEN.checked ? '1' : '0',
+      RUN_IN_BACKGROUND: form.RUN_IN_BACKGROUND.type === 'checkbox' ? (form.RUN_IN_BACKGROUND.checked ? '1' : '0') : form.RUN_IN_BACKGROUND.value,
+      BACKGROUND_CHECK_MINUTES: form.BACKGROUND_CHECK_MINUTES.value,
     });
     if (language) { document.cookie = `lang=${language}; path=/; max-age=${365 * 24 * 3600}; SameSite=Lax`; location.reload(); return; }
     show(t('settings.saved'));
@@ -46,3 +48,25 @@ document.getElementById('exportCsv')?.addEventListener('click', () => run(async 
   const r = await post('/api/export/csv', { account: document.getElementById('csvAccount').value });
   show(t('settings.csv_done', { path: r.path }));
 }));
+
+// Oturum açılışında başlatma: kutu sistemin gerçek durumunu gösterir; değişiklik hemen uygulanır (Kaydet gerekmez).
+const loginItem = document.getElementById('loginItem');
+if (loginItem) {
+  const note = document.getElementById('loginItemNote');
+  const showState = r => {
+    loginItem.checked = r.enabled;
+    loginItem.disabled = !r.available;
+    note.hidden = !r.note;
+    note.textContent = r.note || '';
+  };
+  fetch('/api/login-item').then(r => r.json()).then(showState).catch(() => {});
+  loginItem.addEventListener('change', () => run(async () => {
+    const enabled = loginItem.checked;
+    try {
+      showState(await post('/api/login-item', { enabled }));
+    } catch (err) {
+      loginItem.checked = !enabled;
+      throw err;
+    }
+  }));
+}

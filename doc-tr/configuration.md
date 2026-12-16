@@ -15,6 +15,8 @@ cp .env.example .env
 | `DEMO`                         | `0`                | `1` = sahte hesaplarla demo modu, Gmail'e bağlanmaz                                                      |
 | `FLASK_DEBUG`                  | `0`                | Flask hata ayıklama modu (yalnız geliştirirken)                                                          |
 | `COMPACT_FILES`                | `0`                | `0` = uygulamanın yazdığı JSON dosyaları girintili ve okunaklı, `1` = sıkışık tek satır      |
+| `RUN_IN_BACKGROUND` | `1` | macOS uygulaması: `1` = pencere kapanınca uygulama menü çubuğunda çalışmaya devam eder; çıkış ⌘Q ya da menü çubuğundaki "Çık" |
+| `BACKGROUND_CHECK_MINUTES` | `60` | macOS uygulaması: arka planda "Yeni bir şey var mı?" aralığı, dakika (`0` = kapalı); sonuç menü çubuğunda görünür |
 | `CHECK_ON_OPEN` | `0` | `1` = ana sayfa açılınca bütün hesaplarda "Yeni bir şey var mı?" çalışır (pencere başına bir kez; yalnız yeni bir şey varsa bildirim) |
 | `CREDENTIALS_PATH` | `credentials.json` | İsteğe bağlı ortak OAuth istemcisi; normalde her hesap kendi dosyasını getirir |
 | `ACCOUNTS_DIR`                 | `accounts`         | Her hesap için bir alt klasör içeren klasör                                                             |

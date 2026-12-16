@@ -25,6 +25,20 @@
       <input type="number" name="GMAIL_QUOTA_PER_MINUTE" min="0" value="{{ values.GMAIL_QUOTA_PER_MINUTE }}"></label>
     <label class="check"><input type="checkbox" name="CHECK_ON_OPEN" value="1"{% if values.CHECK_ON_OPEN == '1' %} checked{% endif %}> {{ t('settings.check_on_open') }}</label>
     <p class="hint">{{ t('settings.check_on_open_hint') }}</p>
+    {% if in_app %}
+    <h3>{{ t('settings.app') }}</h3>
+    <label class="check"><input type="checkbox" name="RUN_IN_BACKGROUND" value="1"{% if values.RUN_IN_BACKGROUND == '1' %} checked{% endif %}> {{ t('settings.run_in_background') }}</label>
+    <label>{{ t('settings.background_check') }}
+      <select name="BACKGROUND_CHECK_MINUTES">
+        {% set minutes = values.BACKGROUND_CHECK_MINUTES | int %}
+        {% for m in ([0, 15, 30, 60, 180, 720] + ([] if minutes in (0, 15, 30, 60, 180, 720) else [minutes])) | sort %}<option value="{{ m }}"{% if values.BACKGROUND_CHECK_MINUTES == m | string %} selected{% endif %}>{{ t('settings.background_off') if m == 0 else tn('settings.every_minutes', m) }}</option>{% endfor %}
+      </select></label>
+    <label class="check"><input type="checkbox" id="loginItem" disabled> {{ t('settings.login_item') }}</label>
+    <p class="hint" id="loginItemNote" hidden></p>
+    {% else %}
+    <input type="hidden" name="RUN_IN_BACKGROUND" value="{{ values.RUN_IN_BACKGROUND }}">
+    <input type="hidden" name="BACKGROUND_CHECK_MINUTES" value="{{ values.BACKGROUND_CHECK_MINUTES }}">
+    {% endif %}
     <label class="check"><input type="checkbox" name="COMPACT_FILES" value="1"{% if values.COMPACT_FILES == '1' %} checked{% endif %}> {{ t('settings.compact') }}</label>
     <div><button type="submit">{{ t('settings.save') }}</button></div>
   </form>
