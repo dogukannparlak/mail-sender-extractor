@@ -344,6 +344,24 @@ def _names(page):
     return [t.strip() for t in page.locator('tbody tr:visible td:first-child').all_inner_texts()]
 
 
+def test_subscriptions_page_copies_address_and_search(ui_browser, server_url, demo_mode):
+    context = ui_browser.new_context(permissions=['clipboard-read', 'clipboard-write'])
+    page = context.new_page()
+    page.goto(server_url)
+    page.click('#scanBtn')
+    page.wait_for_selector('#notice >> text=Tarama tamamlandı')
+    _seed_subscription_data()
+    page.goto(f'{server_url}/subscriptions?account=demo@ornek.example')
+    alfa = page.locator('tbody tr', has_text='Alfa')
+    alfa.locator('button[data-copy="alfa@x.example"]').click()
+    assert page.evaluate('navigator.clipboard.readText()') == 'alfa@x.example'
+    assert alfa.locator('button[data-copy="alfa@x.example"]').inner_text() == 'Kopyalandı'
+    alfa.locator('button[data-copy="from:alfa@x.example"]').click()
+    assert page.evaluate('navigator.clipboard.readText()') == 'from:alfa@x.example'
+    assert alfa.locator('a', has_text="Gmail'de aç").get_attribute('href').endswith('/#all/a3')  # en yeni mail
+    context.close()
+
+
 def test_subscriptions_page_sorts_and_filters(ui_page, server_url):
     _seed_subscription_data()
     page = ui_page

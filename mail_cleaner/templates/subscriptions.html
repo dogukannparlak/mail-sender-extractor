@@ -47,7 +47,13 @@
     <tr data-category="{{ r.kategori }}" data-status="{{ 'still_mailing' if r.yeni_mail else ('unsubscribed' if r.cikis else 'not_unsubscribed') }}"
         data-sort-count="{{ r.sayi }}" data-sort-last="{{ r.son_mail }}"
         data-sort-name="{{ (r.ad or r.adres) | lower }}">
-      <td>{{ r.ad or r.adres }}{% if r.ad %}<br><span class="muted">{{ r.adres }}</span>{% endif %}</td>
+      <td>{{ r.ad or r.adres }}{% if r.korunan %} <span class="pill protected" title="{{ t('subs.protected_title') }}">🔒 {{ t('row.protected') }}</span>{% endif %}
+        {% if r.ad %}<br><span class="muted">{{ r.adres }}</span>{% endif %}
+        <div class="sender-actions">
+          <button type="button" class="small-btn" data-copy="{{ r.adres }}" aria-label="{{ t('row.copy_aria', text=r.adres) }}">{{ t('row.copy') }}</button>
+          {% if r.gmail_url %}<a class="small-btn" href="{{ r.gmail_url }}" target="_blank" rel="noopener noreferrer" title="{{ t('subs.open_in_gmail_title') }}">{{ icon('external') }}{{ t('subs.open_in_gmail') }}</a>{% endif %}
+          <button type="button" class="small-btn" data-copy="from:{{ r.adres }}" title="{{ t('subs.copy_query_title') }}">{{ t('subs.copy_query') }}</button>
+        </div></td>
       <td>{% if r.kategori %}{{ t('category.' ~ r.kategori) }}{% endif %}</td>
       <td>{{ r.sayi }}{% if r.silindi %}<br><span class="muted">{{ t('subs.mails_gone') }}{% if r.silinen %} · {{ tn('subs.mails_deleted', r.silinen) }}{% endif %}</span>{% endif %}</td>
       <td class="time">{% if r.son_mail %}{{ (r.son_mail / 1000) | int | datetimeformat }}{% endif %}</td>
@@ -55,7 +61,8 @@
         {% if r.cikis %}
           <span class="pill ok">{{ t('subs.pill_unsubscribed') }}</span><br><span class="muted">{{ r.cikis.zaman | int | datetimeformat }} · {{ t('method.' ~ r.cikis.yontem) }}</span>
           {% if r.yeni_mail %}<br><span class="err">{{ tn('subs.mail_after', r.yeni_mail) }}</span>{% endif %}
-        {% else %}<span class="pill muted">{{ t('subs.pill_not_unsubscribed') }}</span>{% endif %}
+        {% else %}<span class="pill muted">{{ t('subs.pill_not_unsubscribed') }}</span>
+          {% if r.cikis_hatasi %}<br><span class="err unsub-failed">{{ t('subs.unsub_failed', date=r.cikis_hatasi | int | datetimeformat) }}</span>{% endif %}{% endif %}
       </td>
       <td class="links">
         {% for url in r.baglantilar %}<div><a href="{{ url }}" target="_blank" rel="noopener noreferrer" title="{{ url }}">{{ icon('external') }}{{ url | link_label }}</a></div>{% endfor %}
@@ -115,6 +122,19 @@ const TEXT = {
   mark: {{ t('subs.mark') | tojson }}, unmark: {{ t('subs.unmark') | tojson }},
   chip: {{ t('subs.chip_unsubscribed', count='{n}') | tojson }},
 };
+const COPY = { done: {{ t('row.copied') | tojson }}, failed: {{ t('row.copy_failed') | tojson }} };
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-copy]');
+  if (!button) return;
+  const label = button.textContent;
+  try {
+    await navigator.clipboard.writeText(button.dataset.copy);
+    button.textContent = COPY.done;
+  } catch (err) {
+    button.textContent = COPY.failed;
+  }
+  setTimeout(() => { button.textContent = label; }, 1500);
+});
 // Sayfayı yenilemek kaydırma yerini kaybettirir; yalnız tıklanan satır yerinde güncellenir.
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-sender]');

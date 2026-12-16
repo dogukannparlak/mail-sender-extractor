@@ -36,11 +36,11 @@ def rows(paths, cache, only_links=False, include_exited=False):
     only_links=True: çıkış bağlantısı okunabilmiş olanlar (eski önbellek girdilerinde bağlantı yoktur).
     include_exited=True: mailleri silinip taramadan düşmüş olsa da çıkılmış göndericiler de listelenir (kayıtlı bilgiyle)."""
     senders = {}
-    for entry in cache.values():
+    for msg_id, entry in cache.items():
         if not entry:
             continue
         key, name, category, has_unsubscribe, date, header = _unpack(entry)
-        info = senders.setdefault(key, {'adres': key, 'sayi': 0, 'son_mail': 0, 'abone': False,
+        info = senders.setdefault(key, {'adres': key, 'sayi': 0, 'son_mail': 0, 'son_id': '', 'abone': False,
                                         'adlar': Counter(), 'kategori': '', 'baglanti_tarihi': -1,
                                         'baglantilar': []})
         info['sayi'] += 1
@@ -48,6 +48,7 @@ def rows(paths, cache, only_links=False, include_exited=False):
             info['adlar'][name] += 1
         if date >= info['son_mail']:
             info['son_mail'] = date
+            info['son_id'] = msg_id  # "Gmail'de aç" bağlantısı için en yeni mail
             info['kategori'] = category
         if has_unsubscribe:
             info['abone'] = True
@@ -72,7 +73,7 @@ def rows(paths, cache, only_links=False, include_exited=False):
                 continue
             saved = exit_info.get('bilgi', {})  # çıkış anında/taramada saklanan son bilgi; eski kayıtlarda yoktur
             result.append({'adres': address, 'ad': saved.get('ad', ''), 'kategori': saved.get('kategori', ''),
-                           'sayi': 0, 'son_mail': saved.get('son_mail', 0), 'abone': True,
+                           'sayi': 0, 'son_mail': saved.get('son_mail', 0), 'son_id': '', 'abone': True,
                            'baglantilar': saved.get('baglantilar', []), 'cikis': exit_info,
                            'yeni_mail': 0, 'silindi': True, 'silinen': saved.get('silinen', 0)})
     return sorted(result, key=lambda i: -i['sayi'])
@@ -101,6 +102,12 @@ def remember_exit_links(paths, links):
 def _snapshot(info):
     return {'ad': info['ad'], 'kategori': info['kategori'], 'son_mail': info['son_mail'],
             'baglantilar': info['baglantilar']}
+
+
+def gmail_url(account, message_id):
+    """Mailin Gmail web arayüzündeki adresi; u/<adres> doğru Google hesabını seçer."""
+    from urllib.parse import quote
+    return f'https://mail.google.com/mail/u/{quote(account, safe="@.")}/#all/{quote(message_id, safe="")}'
 
 
 def mark(paths, address, unsubscribed, how='manual'):

@@ -266,7 +266,7 @@ class TestFindUnsubscribeInfo:
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
         post_mock.assert_not_called()
-        assert result == {'status': 'manual_link', 'url': 'https://router.local/unsub'}
+        assert result == {'status': 'manual_link', 'url': 'https://router.local/unsub', 'one_click_failed': True}
 
     def test_one_click_redirect_is_not_treated_as_done(self, fake_service_factory, monkeypatch, public_dns):
         service = fake_service_factory(
@@ -287,7 +287,7 @@ class TestFindUnsubscribeInfo:
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
-        assert result == {'status': 'manual_link', 'url': 'https://example.com/unsub'}
+        assert result == {'status': 'manual_link', 'url': 'https://example.com/unsub', 'one_click_failed': True}
 
     def test_one_click_falls_back_to_manual_link_on_non_ok_response(self, fake_service_factory, monkeypatch, public_dns):
         service = fake_service_factory(
@@ -308,7 +308,7 @@ class TestFindUnsubscribeInfo:
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
-        assert result == {'status': 'manual_link', 'url': 'https://example.com/unsub'}
+        assert result == {'status': 'manual_link', 'url': 'https://example.com/unsub', 'one_click_failed': True}
 
     def test_one_click_falls_back_to_manual_link_on_request_exception(self, fake_service_factory, monkeypatch, public_dns):
         service = fake_service_factory(
@@ -329,7 +329,7 @@ class TestFindUnsubscribeInfo:
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
-        assert result == {'status': 'manual_link', 'url': 'https://example.com/unsub'}
+        assert result == {'status': 'manual_link', 'url': 'https://example.com/unsub', 'one_click_failed': True}
 
     def test_skips_messages_without_header_to_find_one_that_has_it(self, fake_service_factory):
         service = fake_service_factory(
@@ -1226,6 +1226,33 @@ class TestSubscriptions:
         page = client.get('/subscriptions').get_data(as_text=True)
         assert 'https://a.example/u' in page and 'Çıkıldı' in page
         assert client.get('/notifications').status_code == 200
+
+    def test_page_shows_protection_failed_unsubscribe_and_newest_mail_link(self, client, monkeypatch):
+        from mail_cleaner import protected, subscriptions
+        paths = acct_paths()
+        web.write_json(paths.scan_cache, {'old': _entry('a@example.com', 1_000), 'new': _entry('a@example.com', 2_000),
+                                          'b1': _entry('b@example.com', 1_500)})
+        protected.set_protected(paths, 'a@example.com', True)
+        monkeypatch.setattr(accounts, 'get_service', lambda *_: object())
+        monkeypatch.setattr(web, 'find_unsubscribe_info', lambda service, email, confirm: {
+            'status': 'manual_link', 'url': 'https://a.example/u', 'one_click_failed': True})
+
+        client.post('/api/unsubscribe', json={'senders': ['b@example.com'], 'confirm_one_click': True})
+        assert subscriptions.exit_links(paths)['b@example.com']['basarisiz'] > 0
+
+        page = client.get('/subscriptions').get_data(as_text=True)
+        a_row, b_row = (page.split(f'data-sender="{addr}"')[0].rsplit('<tr', 1)[1] for addr in ('a@example.com', 'b@example.com'))
+        assert '🔒 Korunuyor' in a_row and 'Korunuyor' not in b_row
+        assert 'https://mail.google.com/mail/u/ben@example.com/#all/new' in a_row  # en yeni mail
+        assert 'data-copy="from:a@example.com"' in a_row and 'data-copy="a@example.com"' in a_row
+        assert 'unsub-failed' in b_row and 'unsub-failed' not in a_row
+
+        client.post('/api/subscriptions/mark', json={'sender': 'b@example.com', 'unsubscribed': True})
+        assert 'unsub-failed' not in client.get('/subscriptions').get_data(as_text=True)  # çıkıldı: hata satırı gider
+
+    def test_gmail_url_escapes_account_and_message_id(self):
+        from mail_cleaner import subscriptions
+        assert subscriptions.gmail_url('a+b@example.com', 'x/y') == 'https://mail.google.com/mail/u/a%2Bb@example.com/#all/x%2Fy'
 
     def test_mark_endpoint_and_read_all(self, client):
         from mail_cleaner import subscriptions

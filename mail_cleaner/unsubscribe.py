@@ -94,16 +94,17 @@ def find_unsubscribe_info(service, email, confirm_one_click=False):
     if http_url and 'one-click' in list_unsub_post.lower() and is_safe_one_click_url(http_url, resolve=False):
         if not confirm_one_click:
             return {'status': 'one_click_available', 'url': http_url}
+        # one_click_failed: onaylı deneme sonuç vermedi; Abonelikler sayfası bunu satırda gösterir.
         if not is_safe_one_click_url(http_url):
-            return {'status': 'manual_link', 'url': http_url}
+            return {'status': 'manual_link', 'url': http_url, 'one_click_failed': True}
         try:
             r = requests.post(http_url, data={'List-Unsubscribe': 'One-Click'},
                               timeout=10, allow_redirects=False)
             if r.ok and not r.is_redirect:
                 return {'status': 'done', 'url': http_url}
-            return {'status': 'manual_link', 'url': http_url}
+            return {'status': 'manual_link', 'url': http_url, 'one_click_failed': True}
         except requests.RequestException:
-            return {'status': 'manual_link', 'url': http_url}
+            return {'status': 'manual_link', 'url': http_url, 'one_click_failed': True}
 
     if http_url:
         return {'status': 'manual_link', 'url': http_url}

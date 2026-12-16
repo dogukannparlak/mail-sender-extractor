@@ -473,6 +473,13 @@ def subscriptions_page():
         subscriptions.backfill_from_history(paths)  # eski çıkışların ad/kategori/silinen mail bilgisini günlükten doldurur
     rows = subscriptions.rows(paths, cache, only_links=True, include_exited=True) if paths else []
     without_links = len(subscriptions.rows(paths, cache)) - len(rows) if paths else 0
+    if paths:
+        guarded = protected.load_protected(paths)
+        links = subscriptions.exit_links(paths)
+        for r in rows:
+            r['korunan'] = protected.is_protected(r['adres'], guarded)
+            r['cikis_hatasi'] = None if r['cikis'] else links.get(r['adres'], {}).get('basarisiz')
+            r['gmail_url'] = subscriptions.gmail_url(paths.account, r['son_id']) if r['son_id'] else ''
     return render_template('subscriptions.html', rows=rows, without_links=without_links,
                            scanned=bool(paths and os.path.exists(paths.scan_cache)))
 
@@ -619,8 +626,10 @@ def api_unsubscribe():
             if r['status'] == 'done':
                 subscriptions.mark(paths, r['email'], True, how='auto')
     # Onay beklerken tek tıkla çıkış da önce bağlantı olarak gösterilir (onaylanmazsa bağlantı kalır).
+    now = time.time()
     subscriptions.remember_exit_links(paths, {
-        r['email']: {'status': 'manual_link' if r['status'] == 'one_click_available' else r['status'], 'url': r['url']}
+        r['email']: {'status': 'manual_link' if r['status'] == 'one_click_available' else r['status'], 'url': r['url'],
+                     **({'basarisiz': now} if r.get('one_click_failed') else {})}
         for r in results if r['status'] in ('manual_link', 'manual_mailto', 'one_click_available')})
     activity.record(paths, 'abonelik', onayli=confirm_one_click,
                     sonuclar={r['email']: r['status'] for r in results})

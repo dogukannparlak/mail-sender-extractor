@@ -6,6 +6,15 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Subscriptions page: protected senders carry a 🔒 badge; each row can copy the address, copy a `from:` search for
+  Gmail, and open the sender's newest mail in Gmail (in the selected account).
+- Subscriptions page: a confirmed one-click unsubscribe that failed is shown on the row until the sender is marked
+  as unsubscribed.
+
+### Changed
+- CI installs Playwright and Chromium, so the browser tests run on every push instead of being skipped.
+
 ## [0.5.0] - 2026-11-08
 
 First release with a macOS app. The unsigned `.dmg` is attached to the GitHub release.
