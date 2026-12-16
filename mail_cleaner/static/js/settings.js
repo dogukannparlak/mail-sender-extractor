@@ -30,6 +30,7 @@ document.getElementById('settingsForm').addEventListener('submit', e => {
     await post('/api/settings', {
       LANGUAGE: language, DEFAULT_SCOPE: form.DEFAULT_SCOPE.value,
       GMAIL_QUOTA_PER_MINUTE: form.GMAIL_QUOTA_PER_MINUTE.value, COMPACT_FILES: form.COMPACT_FILES.checked ? '1' : '0',
+      CHECK_ON_OPEN: form.CHECK_ON_OPEN.checked ? '1' : '0',
     });
     if (language) { document.cookie = `lang=${language}; path=/; max-age=${365 * 24 * 3600}; SameSite=Lax`; location.reload(); return; }
     show(t('settings.saved'));

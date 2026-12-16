@@ -178,7 +178,7 @@ def _senders_payload(senders):
 
 @app.route('/')
 def index():
-    return render_template('index.html', demo=DEMO_MODE, default_scope=DEFAULT_SCOPE)
+    return render_template('index.html', demo=DEMO_MODE, default_scope=DEFAULT_SCOPE, check_on_open=settings.check_on_open)
 
 
 @app.route('/api/accounts')

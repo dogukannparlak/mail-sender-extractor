@@ -23,6 +23,8 @@
       </select></label>
     <label>{{ t('settings.quota') }}
       <input type="number" name="GMAIL_QUOTA_PER_MINUTE" min="0" value="{{ values.GMAIL_QUOTA_PER_MINUTE }}"></label>
+    <label class="check"><input type="checkbox" name="CHECK_ON_OPEN" value="1"{% if values.CHECK_ON_OPEN == '1' %} checked{% endif %}> {{ t('settings.check_on_open') }}</label>
+    <p class="hint">{{ t('settings.check_on_open_hint') }}</p>
     <label class="check"><input type="checkbox" name="COMPACT_FILES" value="1"{% if values.COMPACT_FILES == '1' %} checked{% endif %}> {{ t('settings.compact') }}</label>
     <div><button type="submit">{{ t('settings.save') }}</button></div>
   </form>

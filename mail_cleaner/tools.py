@@ -24,7 +24,7 @@ bp = Blueprint('tools', __name__)
 RESOURCE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HELP_PAGES = ['README', 'setup', 'features', 'configuration', 'architecture', 'development']
 # Ayarlar sayfasından değiştirilebilen .env anahtarları (PORT/DEMO/hesap yolları dosyada elle kalır).
-EDITABLE = ('LANGUAGE', 'DEFAULT_SCOPE', 'GMAIL_QUOTA_PER_MINUTE', 'COMPACT_FILES')
+EDITABLE = ('LANGUAGE', 'DEFAULT_SCOPE', 'GMAIL_QUOTA_PER_MINUTE', 'COMPACT_FILES', 'CHECK_ON_OPEN')
 
 
 def downloads_dir():
@@ -66,7 +66,8 @@ def update_env_file(path, changes):
 def current_values():
     s = config.settings
     return {'LANGUAGE': s.language, 'DEFAULT_SCOPE': s.default_scope,
-            'GMAIL_QUOTA_PER_MINUTE': str(s.quota_per_minute), 'COMPACT_FILES': '1' if s.compact_files else '0'}
+            'GMAIL_QUOTA_PER_MINUTE': str(s.quota_per_minute), 'COMPACT_FILES': '1' if s.compact_files else '0',
+            'CHECK_ON_OPEN': '1' if s.check_on_open else '0'}
 
 
 @bp.route('/settings')
@@ -91,6 +92,7 @@ def api_settings():
     s = config.settings
     s.language, s.default_scope = candidate.language, candidate.default_scope
     s.quota_per_minute, s.compact_files = candidate.quota_per_minute, candidate.compact_files
+    s.check_on_open = candidate.check_on_open
     from . import web
     web.DEFAULT_SCOPE = candidate.default_scope
     storage.COMPACT = candidate.compact_files

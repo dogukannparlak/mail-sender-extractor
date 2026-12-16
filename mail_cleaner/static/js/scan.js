@@ -190,7 +190,8 @@ async function resumeScanIfRunning() {
 
 
 // "Yeni bir şey var mı?": bütün hesaplarda yalnız id listesine bakar; hiçbir şey okunmaz ya da yazılmaz.
-async function checkForNew() {
+// quiet: otomatik kontrolde "yeni bir şey yok" bildirimi gösterilmez (yalnız bulgu ya da hata).
+async function checkForNew({ quiet = false } = {}) {
   setBusy(true);
   $('checkNewBtn').textContent = t('scan.checking');
   try {
@@ -209,7 +210,7 @@ async function checkForNew() {
       });
     } else if (failed.length) {
       notify(t('scan.check_failed'), { error: true, details });
-    } else {
+    } else if (!quiet) {
       notify(t('scan.check_none'));
     }
   } catch (err) {
@@ -218,4 +219,12 @@ async function checkForNew() {
     $('checkNewBtn').textContent = t('scan.check');
     setBusy(false);
   }
+}
+
+// Ayarlarda "açılışta kontrol et" açıksa: oturum başına bir kez (sayfalar arası dönüşte tekrar etmez), tarama sürmüyorsa.
+async function checkOnOpen() {
+  if (document.querySelector('main').dataset.checkOnOpen !== '1') return;
+  if (sessionStorage.getItem('checkedOnOpen') || !state.account || state.busy) return;
+  sessionStorage.setItem('checkedOnOpen', '1');
+  await checkForNew({ quiet: true });
 }

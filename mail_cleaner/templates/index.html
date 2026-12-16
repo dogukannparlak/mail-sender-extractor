@@ -42,7 +42,7 @@
   </div>
 </header>
 
-<main>
+<main{% if check_on_open %} data-check-on-open="1"{% endif %}>
   <div id="notice" role="status" aria-live="polite"></div>
 
   <p class="note">

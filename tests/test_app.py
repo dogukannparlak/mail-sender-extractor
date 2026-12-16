@@ -1423,6 +1423,29 @@ def test_help_page_renders_and_unknown_page_is_404():
     assert client.get('/settings').status_code == 200
 
 
+def test_check_on_open_setting_is_saved_applied_live_and_marks_the_main_page(client, tmp_path, monkeypatch):
+    from mail_cleaner import config, storage
+    from mail_cleaner.gmail import quota
+    env = tmp_path / '.env'
+    monkeypatch.setattr(config, 'ENV_PATH', str(env))
+    # /api/settings bütün düzenlenebilir ayarları canlı uygular; test sonrası hepsi eski haline dönsün
+    # (yoksa ör. kota sınırı sonraki testleri bekletir).
+    for name in ('language', 'default_scope', 'quota_per_minute', 'compact_files', 'check_on_open'):
+        monkeypatch.setattr(config.settings, name, getattr(config.settings, name))
+    monkeypatch.setattr(config.settings, 'check_on_open', False)
+    monkeypatch.setattr(web, 'DEFAULT_SCOPE', web.DEFAULT_SCOPE)
+    monkeypatch.setattr(storage, 'COMPACT', storage.COMPACT)
+    monkeypatch.setattr(quota, 'units_per_minute', quota.units_per_minute)
+    assert 'data-check-on-open' not in client.get('/').get_data(as_text=True)
+
+    assert client.post('/api/settings', json={'CHECK_ON_OPEN': '1'}).status_code == 200
+
+    assert 'CHECK_ON_OPEN=1' in env.read_text(encoding='utf-8')
+    assert config.settings.check_on_open is True
+    assert 'data-check-on-open="1"' in client.get('/').get_data(as_text=True)
+    assert client.post('/api/settings', json={'CHECK_ON_OPEN': 'belki'}).status_code == 400
+
+
 def test_open_url_rejects_non_http():
     from mail_cleaner.web import app
     res = app.test_client().post('/api/open-url', json={'url': 'file:///etc/passwd'})

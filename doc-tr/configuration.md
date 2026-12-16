@@ -15,6 +15,7 @@ cp .env.example .env
 | `DEMO`                         | `0`                | `1` = sahte hesaplarla demo modu, Gmail'e bağlanmaz                                                      |
 | `FLASK_DEBUG`                  | `0`                | Flask hata ayıklama modu (yalnız geliştirirken)                                                          |
 | `COMPACT_FILES`                | `0`                | `0` = uygulamanın yazdığı JSON dosyaları girintili ve okunaklı, `1` = sıkışık tek satır      |
+| `CHECK_ON_OPEN` | `0` | `1` = ana sayfa açılınca bütün hesaplarda "Yeni bir şey var mı?" çalışır (pencere başına bir kez; yalnız yeni bir şey varsa bildirim) |
 | `CREDENTIALS_PATH` | `credentials.json` | İsteğe bağlı ortak OAuth istemcisi; normalde her hesap kendi dosyasını getirir |
 | `ACCOUNTS_DIR`                 | `accounts`         | Her hesap için bir alt klasör içeren klasör                                                             |
 | `ACCOUNT_1`, `ACCOUNT_2`, … | boş                 | Token dosyası elinde olan her hesap için bir satır: `adres=token_yolu` (ör. `tokens/ikinci.json`) |

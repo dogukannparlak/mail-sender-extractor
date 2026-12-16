@@ -392,6 +392,8 @@
   "settings.scope_all": "Tüm postalar",
   "settings.quota": "Dakika başına Gmail kotası (0 = sınırsız)",
   "settings.compact": "Veri dosyalarını tek satır olarak yaz",
+  "settings.check_on_open": "Açılışta yeni mail kontrol et",
+  "settings.check_on_open_hint": "Ana sayfa açılınca bütün hesaplarda \"Yeni bir şey var mı?\" kendiliğinden çalışır. Yalnız mail kimlikleri listelenir, mail okunmaz; yeni bir şey yoksa bildirim çıkmaz.",
   "settings.save": "Kaydet",
   "settings.saved": "Kaydedildi. Hemen uygulandı.",
   "settings.data": "Veri ve yedek",

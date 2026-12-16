@@ -17,6 +17,8 @@ All notable changes are documented here. The format follows
   while these filters are on.
 - Activity log: "This month" summary (mails cleaned up net of undos, senders unsubscribed from, including manual
   marks) and a table of earlier months.
+- Setting "Check for new mail on open" (`CHECK_ON_OPEN`, off by default): runs "Anything new?" for every account when
+  the main page opens, once per window; a notice appears only when something is new.
 
 ### Changed
 - CI installs Playwright and Chromium, so the browser tests run on every push instead of being skipped.

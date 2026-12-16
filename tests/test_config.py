@@ -21,6 +21,13 @@ def test_defaults_without_env_file(tmp_path):
     assert settings.extra_accounts == {}
 
 
+def test_check_on_open_is_off_by_default_and_parsed_as_bool(tmp_path):
+    assert config.load_settings(str(tmp_path / 'yok.env'), environ={}).check_on_open is False
+    assert config.load_settings(write_env(tmp_path, 'CHECK_ON_OPEN=1\n'), environ={}).check_on_open is True
+    with pytest.raises(config.ConfigError):
+        config.load_settings(write_env(tmp_path, 'CHECK_ON_OPEN=belki\n'), environ={})
+
+
 def test_reads_values_comments_and_quotes(tmp_path):
     env = write_env(tmp_path, '''
 # yorum

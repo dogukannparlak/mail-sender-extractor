@@ -391,6 +391,29 @@ def test_subscriptions_page_copies_address_and_search(ui_browser, server_url, de
     context.close()
 
 
+def test_check_on_open_runs_once_per_window_and_stays_quiet_when_nothing_is_new(ui_browser, server_url, demo_mode, monkeypatch):
+    from mail_cleaner import config
+    context = ui_browser.new_context()
+    page = context.new_page()
+    page.goto(server_url)
+    page.click('#scanBtn')
+    page.wait_for_selector('#notice >> text=Tarama tamamlandı')
+    page.click('#notice button')  # tarama bildirimini kapat
+    monkeypatch.setattr(config.settings, 'check_on_open', True)
+    checks = []
+    page.on('request', lambda r: checks.append(r.url) if r.url.endswith('/api/scan/check') else None)
+
+    page.reload()
+    page.wait_for_load_state('networkidle')
+    assert len(checks) == 1
+    assert not page.locator('#notice').is_visible() or 'Yeni' not in page.locator('#notice').inner_text()
+
+    page.reload()  # aynı pencerede ikinci açılış: tekrar kontrol etmez
+    page.wait_for_load_state('networkidle')
+    assert len(checks) == 1
+    context.close()
+
+
 def test_subscriptions_page_sorts_and_filters(ui_page, server_url):
     _seed_subscription_data()
     page = ui_page

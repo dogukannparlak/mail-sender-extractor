@@ -392,6 +392,8 @@
   "settings.scope_all": "All mail",
   "settings.quota": "Gmail quota per minute (0 = unlimited)",
   "settings.compact": "Write data files as one compact line",
+  "settings.check_on_open": "Check for new mail on open",
+  "settings.check_on_open_hint": "When the main page opens, \"Anything new?\" runs for every account. Only message ids are listed, no mail is read; there is no notice if nothing is new.",
   "settings.save": "Save",
   "settings.saved": "Saved. Applied right away.",
   "settings.data": "Data and backup",
