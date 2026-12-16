@@ -12,6 +12,10 @@ All notable changes are documented here. The format follows
 - Subscriptions page: a confirmed one-click unsubscribe that failed is shown on the row until the sender is marked
   as unsubscribed.
 
+- Main page filters: senders quiet for 1+/3+/6+/12+ months, and senders mailing 1+/3+/7+ times a week (mails divided
+  by the weeks between their first and last mail, at least one week). Senders without dates (old cache) are hidden
+  while these filters are on.
+
 ### Changed
 - CI installs Playwright and Chromium, so the browser tests run on every push instead of being skipped.
 

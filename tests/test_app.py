@@ -1361,6 +1361,20 @@ def test_senders_payload_marks_only_senders_with_a_readable_unsubscribe_link(cli
     assert senders['b@example.com']['baglanti'] is False
 
 
+def test_senders_payload_has_first_and_last_mail_dates(client):
+    from mail_cleaner.scanner import save_to_csv
+    save_to_csv({'a@example.com': {'ad': 'A', 'mail_sayisi': 3, 'abonelik': True},
+                 'old@example.com': {'ad': 'O', 'mail_sayisi': 1, 'abonelik': False}}, filename=acct_paths().csv)
+    web.write_json(acct_paths().scan_cache, {
+        'm1': _entry('a@example.com', 5_000), 'm2': _entry('a@example.com', 1_000), 'm3': _entry('a@example.com', 3_000),
+        'm4': ['old@example.com', 'O', 'kisisel', False],  # eski önbellek girdisi: tarih yok
+    })
+
+    senders = {s['gonderen']: s for s in client.get('/api/senders').get_json()['gonderenler']}
+
+    assert (senders['a@example.com']['ilk_mail'], senders['a@example.com']['son_mail']) == (1_000, 5_000)
+    assert 'ilk_mail' not in senders['old@example.com'] and 'son_mail' not in senders['old@example.com']
+
 # --- Uygulama içi araçlar (ayarlar, dışa aktarma, belgeler) --------------------
 
 def test_update_env_file_keeps_comments_and_other_lines(tmp_path):

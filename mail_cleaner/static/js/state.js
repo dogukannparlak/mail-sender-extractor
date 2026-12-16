@@ -19,6 +19,8 @@ const state = {
   categoryFilters: [],  // seçili kategoriler; boş = hepsi
   searchText: '',
   linkFilter: '',  // '' (tümü) | 'with' (çıkış bağlantısı olanlar) | 'without' (olmayanlar)
+  quietMonths: 0,  // > 0: son maili en az bu kadar ay önce olanlar ("X aydır yazmayanlar")
+  minPerWeek: 0,  // > 0: haftada en az bu kadar mail atanlar
   protectedList: { adresler: [], alanlar: [] },
   // Seçim DOM'da değil burada tutulur; liste yeniden çizilince (sıralama, görünüm, filtre) kaybolmasın.
   selected: new Set(),

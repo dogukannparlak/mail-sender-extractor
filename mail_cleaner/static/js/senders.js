@@ -1,7 +1,19 @@
 // --- Veri ve liste -----------------------------------------------------------
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTH_MS = 30.44 * DAY_MS;
+
+// Haftalık sıklık: mail sayısı / ilk ile son mail arası hafta (en az 1 hafta; tek günlük seri haftada N sayılır).
+// Tarihi bilinmeyen (eski önbellek) gönderende null döner; tarih filtreleri onu dışarıda bırakır.
+function mailsPerWeek(g) {
+  if (!g.son_mail || !g.ilk_mail) return null;
+  return g.mail_sayisi / Math.max(1, (g.son_mail - g.ilk_mail) / (7 * DAY_MS));
+}
+
 function passesFilters(g) {
   if (state.categoryFilters.length && !state.categoryFilters.includes(g.kategori)) return false;
+  if (state.quietMonths && (!g.son_mail || Date.now() - g.son_mail < state.quietMonths * MONTH_MS)) return false;
+  if (state.minPerWeek && !(mailsPerWeek(g) >= state.minPerWeek)) return false;
   if (state.linkFilter === 'with' && !g.baglanti) return false;
   if (state.linkFilter === 'without' && g.baglanti) return false;
   if (state.searchText) {
@@ -99,6 +111,9 @@ function render() {
   // Kategori ve abonelik bilgisi yalnız yeni taramada toplanır; eski kayıtta filtreleri gösterme.
   $('categoryFilterWrap').hidden = !data.gonderenler.some(g => g.kategori);
   $('unsubFilterWrap').hidden = !data.gonderenler.some(g => 'baglanti' in g);
+  const dated = data.gonderenler.some(g => g.son_mail);
+  $('quietFilterWrap').hidden = !dated;
+  $('freqFilterWrap').hidden = !dated;
 
   const container = $('senders');
   if (!data.gonderenler.length) {
@@ -204,7 +219,11 @@ function clearFilters() {
   state.searchText = '';
   state.categoryFilters = [];
   state.linkFilter = '';
+  state.quietMonths = 0;
+  state.minPerWeek = 0;
   $('searchInput').value = '';
+  $('quietFilter').value = '';
+  $('freqFilter').value = '';
   $('categorySelect').clear();
   $('linkFilter').value = '';
   render();

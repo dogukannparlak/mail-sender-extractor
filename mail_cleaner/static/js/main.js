@@ -19,6 +19,14 @@ $('linkFilter').addEventListener('change', e => {
   state.linkFilter = e.target.value;
   if (state.data) render();
 });
+$('quietFilter').addEventListener('change', e => {
+  state.quietMonths = Number(e.target.value) || 0;
+  if (state.data) render();
+});
+$('freqFilter').addEventListener('change', e => {
+  state.minPerWeek = Number(e.target.value) || 0;
+  if (state.data) render();
+});
 setupMultiSelect($('categorySelect'));
 $('categorySelect').addEventListener('change', () => {
   state.categoryFilters = $('categorySelect').values();

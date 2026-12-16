@@ -141,6 +141,35 @@ def test_category_and_unsubscribe_filters(ui_page):
     assert page.locator('.sender-row').count() == len(ADDRESSES)
 
 
+def test_quiet_and_frequency_filters(ui_page):
+    page = ui_page
+    senders = page.evaluate('state.data.gonderenler')
+    now = page.evaluate('Date.now()')
+    day, month = 24 * 3600 * 1000, 30.44 * 24 * 3600 * 1000
+
+    def per_week(g):
+        return g['mail_sayisi'] / max(1, (g['son_mail'] - g['ilk_mail']) / (7 * day))
+
+    def shown():
+        return sorted(t.split(' · ')[0] for t in page.locator('.sender-email').all_inner_texts())
+
+    checked = 0
+    for months in ('1', '3', '6', '12'):
+        page.select_option('#quietFilter', months)
+        expected = sorted(g['gonderen'] for g in senders if g.get('son_mail') and now - g['son_mail'] >= int(months) * month)
+        assert shown() == expected
+        checked += 0 < len(expected) < len(senders)
+    page.select_option('#quietFilter', '')
+    for n in ('1', '3', '7'):
+        page.select_option('#freqFilter', n)
+        expected = sorted(g['gonderen'] for g in senders if g.get('son_mail') and per_week(g) >= int(n))
+        assert shown() == expected
+        checked += 0 < len(expected) < len(senders)
+    assert checked >= 2  # demo verisinde en az bir filtre gerçekten ayırıyor
+    page.select_option('#freqFilter', '')
+    assert page.locator('.sender-row').count() == len(ADDRESSES)
+
+
 def test_locked_sender_cannot_be_selected_and_keeps_focus(ui_page):
     page = ui_page
     lock = row(page, 'bilgi@ornekbanka.example').locator('.lock-btn')
