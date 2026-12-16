@@ -48,13 +48,26 @@ def status_line(results, language):
     return text['nothing_new'], ''
 
 
-def login_item_note(status, language):
+def login_item_available():
+    """Oturum açılışı yalnız paketlenmiş .app'te anlamlı. Kayıtsız uygulamada SMAppService durumu "notFound" da
+    olabildiği için durum koda bakılmaz; kayıt denenir, hata varsa gösterilir."""
+    import sys
+    if not getattr(sys, 'frozen', False):
+        return False
+    try:
+        import ServiceManagement  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def login_item_note(status, language, available=True):
     """Giriş öğesi durumu için açıklama (sorun yoksa None)."""
     text = TEXTS[language]
+    if not available:
+        return text['login_unavailable']
     if status == LOGIN_REQUIRES_APPROVAL:
         return text['login_needs_approval']
-    if status == LOGIN_NOT_FOUND:
-        return text['login_unavailable']
     return None
 
 
@@ -247,9 +260,9 @@ def install(window, language, settings, check_all, on_scan_request):
             add(text['check'], 'check:')
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(text['background'], 'toggleBackground:', checked=settings.run_in_background)
-        login = login_item_status()
-        add(text['login'], 'toggleLogin:', checked=login == LOGIN_ENABLED, enabled=login != LOGIN_NOT_FOUND)
-        note = login_item_note(login, language)
+        login, available = login_item_status(), login_item_available()
+        add(text['login'], 'toggleLogin:', checked=login == LOGIN_ENABLED, enabled=available)
+        note = login_item_note(login, language, available)
         if note:
             add(note)
         menu.addItem_(AppKit.NSMenuItem.separatorItem())

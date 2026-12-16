@@ -33,7 +33,9 @@ def test_texts_have_the_same_keys_in_both_languages():
 def test_login_item_note_explains_approval_and_dev_builds():
     assert menubar.login_item_note(menubar.LOGIN_ENABLED, 'tr') is None
     assert 'Giriş Öğeleri' in menubar.login_item_note(menubar.LOGIN_REQUIRES_APPROVAL, 'tr')
-    assert '/Applications' in menubar.login_item_note(menubar.LOGIN_NOT_FOUND, 'en')
+    assert menubar.login_item_note(menubar.LOGIN_NOT_FOUND, 'en') is None  # kayıtsız .app: denenebilir
+    assert '/Applications' in menubar.login_item_note(menubar.LOGIN_NOT_FOUND, 'en', available=False)
+    assert menubar.login_item_available() is False  # testler paketlenmemiş Python'da çalışır
 
 
 def test_background_settings_defaults_and_validation(tmp_path):
@@ -48,6 +50,7 @@ def test_background_settings_defaults_and_validation(tmp_path):
 def test_login_item_api_reports_state_and_surfaces_errors(client, monkeypatch):
     calls = []
     monkeypatch.setattr(menubar, 'login_item_status', lambda: menubar.LOGIN_REQUIRES_APPROVAL)
+    monkeypatch.setattr(menubar, 'login_item_available', lambda: True)
     monkeypatch.setattr(menubar, 'set_login_item', lambda enabled: calls.append(enabled) or None)
 
     body = client.get('/api/login-item').get_json()

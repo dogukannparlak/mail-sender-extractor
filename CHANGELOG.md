@@ -27,6 +27,8 @@ All notable changes are documented here. The format follows
 - macOS app: background "Anything new?" check every N minutes (`BACKGROUND_CHECK_MINUTES`, default 60, 0 = off).
 - macOS app: "Open at login" in the menu bar and on the Settings page (`SMAppService`, off by default; errors are
   shown, approval in System Settings is opened when needed). When started at login the window stays hidden.
+- macOS build: the app is signed with an "Apple Development" certificate when one is in the keychain (ad-hoc
+  otherwise, `SIGN_IDENTITY` overrides), after the Info.plist edit, so the signature stays valid.
 
 ### Changed
 - CI installs Playwright and Chromium, so the browser tests run on every push instead of being skipped.

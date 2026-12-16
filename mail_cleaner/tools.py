@@ -212,6 +212,6 @@ def api_login_item():
         error = menubar.set_login_item(body['enabled'])
         if error:
             return _json_error(menubar.TEXTS[language]['login_failed'].format(error=error))
-    status = menubar.login_item_status()
-    return jsonify({'enabled': status == menubar.LOGIN_ENABLED, 'available': status != menubar.LOGIN_NOT_FOUND,
-                    'note': menubar.login_item_note(status, language)})
+    status, available = menubar.login_item_status(), menubar.login_item_available()
+    return jsonify({'enabled': status == menubar.LOGIN_ENABLED, 'available': available,
+                    'note': menubar.login_item_note(status, language, available)})

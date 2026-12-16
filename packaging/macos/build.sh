@@ -45,6 +45,13 @@ set -- --noconfirm --clean --windowed --specpath build \
 APP="dist/$NAME.app"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $VERSION" "$APP/Contents/Info.plist"
+# Info.plist değişince PyInstaller'ın imzası bozulur: en sonda yeniden imzala. "Apple Development" sertifikası varsa
+# onunla (Team ID'li imza SMAppService "oturum açılışında başlat" için gerekli, izinler de derlemeler arasında kalır),
+# yoksa ad-hoc. SIGN_IDENTITY ile elle seçilebilir; SIGN_IDENTITY=- ad-hoc zorlar.
+SIGN_ID=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
+  | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)}
+codesign --force --deep --sign "${SIGN_ID:--}" "$APP"
+echo "Signed: ${SIGN_ID:-ad-hoc}"
 "$LSREGISTER" -u "$APP" 2>/dev/null || true
 echo "Built: $ROOT/$APP"
 
