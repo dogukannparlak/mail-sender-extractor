@@ -1,14 +1,27 @@
 """Arayüz testleri: demo posta kutusuyla gerçek bir tarayıcıda (Playwright, headless Chromium).
 
 Kurulum: `pip install -r requirements-dev.txt && python -m playwright install chromium`.
-Chromium kurulu değilse bu dosya atlanır.
+Chromium kurulu değilse bu dosya atlanır; REQUIRE_UI_TESTS=1 iken (CI) atlanmaz, düşer.
 """
 import json
+import os
 import threading
 
 import pytest
 
-playwright_sync = pytest.importorskip('playwright.sync_api')
+REQUIRE_UI = os.environ.get('REQUIRE_UI_TESTS') == '1'
+
+
+def _skip_or_fail(reason):
+    if REQUIRE_UI:
+        pytest.fail(f'REQUIRE_UI_TESTS=1 ama {reason}', pytrace=False)
+    pytest.skip(reason, allow_module_level=True)
+
+
+try:
+    import playwright.sync_api as playwright_sync
+except ImportError:
+    _skip_or_fail('playwright kurulu değil')
 
 from werkzeug.serving import make_server
 
@@ -25,7 +38,7 @@ def ui_browser():
         try:
             browser = p.chromium.launch()
         except Exception as e:  # tarayıcı indirilmemiş
-            pytest.skip(f'Chromium yok: {e}')
+            _skip_or_fail(f'Chromium yok: {e}')
         yield browser
         browser.close()
 
@@ -56,6 +69,17 @@ def ui_page(ui_browser, server_url, demo_mode):
 
 def row(page, email):
     return page.locator('.sender-row', has=page.locator('.sender-email', has_text=email))
+
+
+def pick_multi(page, selector, *values):
+    """<details class="multi"> çoklu seçimi tıklayarak ayarlar; değer verilmezse temizler (= hepsi)."""
+    root = page.locator(selector)
+    if root.get_attribute('open') is None:
+        root.locator('summary').click()
+    for box in root.locator('input[type=checkbox]').all():
+        if box.is_checked() != (box.get_attribute('value') in values):
+            box.click()
+    root.locator('summary').click()
 
 
 def confirm(page):
@@ -103,9 +127,11 @@ def test_empty_filter_offers_reset(ui_page):
 
 def test_category_and_unsubscribe_filters(ui_page):
     page = ui_page
-    page.select_option('#categorySelect', 'kisisel')
-    assert sorted(page.locator('.sender-email').all_inner_texts()) == ['ali@ornek.example', 'ayse@ornek.example']
-    page.select_option('#categorySelect', '')
+    pick_multi(page, '#categorySelect', 'kisisel')
+    # Alt satır "adres · son mail <tarih>" biçiminde; yalnız adres karşılaştırılır.
+    shown = [text.split(' · ')[0] for text in page.locator('.sender-email').all_inner_texts()]
+    assert sorted(shown) == ['ali@ornek.example', 'ayse@ornek.example']
+    pick_multi(page, '#categorySelect')
     page.select_option('#linkFilter', 'with')
     assert page.locator('.sender-row').count() == len(WITH_UNSUBSCRIBE)
     page.select_option('#linkFilter', 'without')
@@ -326,9 +352,9 @@ def test_subscriptions_page_sorts_and_filters(ui_page, server_url):
     assert [n.split('\n')[0] for n in _names(page)] == ['Alfa', 'Beta']  # bağlantısız Gama listede yok
     page.select_option('#sort', 'last:desc')
     assert [n.split('\n')[0] for n in _names(page)] == ['Beta', 'Alfa']
-    page.select_option('#fCategory', 'promosyon')
+    pick_multi(page, '#fCategory', 'promosyon')
     assert len(_names(page)) == 1 and page.locator('#count').inner_text() == '1 / 2 gösteriliyor'
-    page.select_option('#fCategory', '')
+    pick_multi(page, '#fCategory')
     page.select_option('#fStatus', 'unsubscribed')
     assert [n.split('\n')[0] for n in _names(page)] == ['Beta']
     page.select_option('#fStatus', '')
