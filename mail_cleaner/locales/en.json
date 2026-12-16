@@ -157,6 +157,7 @@
   "row.domain_protected_title": "The domain is protected; remove the protection from the domain row above",
   "preview.failed": "Could not load the preview: {message}",
   "preview.none": "No messages from this sender in this scope.",
+  "preview.open_in_gmail_title": "Opens this mail in Gmail, in the selected account",
   "copy.done": "{text} copied to the clipboard.",
   "select.picked": "{senders} selected ({mails})",
   "select.hidden_by_filter": "{count} hidden by the filter",

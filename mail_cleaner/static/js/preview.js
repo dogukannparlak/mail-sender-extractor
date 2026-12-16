@@ -104,8 +104,12 @@ function renderPreviews(panel, previews) {
     panel.replaceChildren(el('div', { class: 'muted' }, t('preview.none')));
     return;
   }
+  // Konu Gmail'de o maili açar (seçili hesapta); uygulamada varsayılan tarayıcıda açılır (app.js dış bağlantı kuralı).
   panel.replaceChildren(...previews.map(p => el('div', { class: 'preview-item' },
-    el('div', { class: 'preview-subject' }, p.subject),
+    el('div', { class: 'preview-head' },
+      el('span', { class: 'preview-subject' }, p.subject),
+      p.gmail_url ? el('a', { class: 'preview-open', href: p.gmail_url, target: '_blank', rel: 'noopener noreferrer',
+        title: t('preview.open_in_gmail_title') }, t('subs.open_in_gmail') + ' ↗') : null),
     el('div', { class: 'preview-snippet' }, formatDate(p.date), p.snippet ? ` — ${p.snippet}` : ''),
   )));
 }

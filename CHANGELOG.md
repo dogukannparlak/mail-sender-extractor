@@ -11,6 +11,7 @@ All notable changes are documented here. The format follows
   Gmail, and open the sender's newest mail in Gmail (in the selected account).
 - Subscriptions page: a confirmed one-click unsubscribe that failed is shown on the row until the sender is marked
   as unsubscribed.
+- Main page preview: each previewed mail has "Open in Gmail", which opens that mail in the selected account.
 
 - Main page filters: senders quiet for 1+/3+/6+/12+ months, and senders mailing 1+/3+/7+ times a week (mails divided
   by the weeks between their first and last mail, at least one week). Senders without dates (old cache) are hidden

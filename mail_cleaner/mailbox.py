@@ -202,6 +202,7 @@ def undo_last(paths):
 
 
 def preview(paths, sender, email, scope):
+    from .subscriptions import gmail_url
     service = accounts.get_service(paths.account)
     resp = gmail_execute(service.users().messages().list(
         userId='me', q=from_query(email, scope), maxResults=PREVIEW_LIMIT, **_list_kwargs(scope)
@@ -221,5 +222,6 @@ def preview(paths, sender, email, scope):
             'subject': headers.get('subject', t('preview.no_subject')),
             'date': int(internal) if internal else None,
             'snippet': msg.get('snippet', ''),
+            'gmail_url': gmail_url(paths.account, msg_id),
         })
     return {'sender': sender, 'email': email, 'previews': previews}

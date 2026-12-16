@@ -956,7 +956,8 @@ class TestApiPreview:
         assert resp.get_json() == {
             'sender': 'Alice <alice@example.com>',
             'email': 'alice@example.com',
-            'previews': [{'subject': 'Hello', 'date': 1700000000000, 'snippet': 'a snippet'}],
+            'previews': [{'subject': 'Hello', 'date': 1700000000000, 'snippet': 'a snippet',
+                          'gmail_url': f'https://mail.google.com/mail/u/{TEST_ACCOUNT}/#all/m1'}],
         }
 
 

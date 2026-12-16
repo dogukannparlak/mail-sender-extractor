@@ -157,6 +157,7 @@
   "row.domain_protected_title": "Alan adı korunuyor; korumayı üstteki alan adı satırından kaldır",
   "preview.failed": "Önizleme yüklenemedi: {message}",
   "preview.none": "Bu kapsamda bu gönderenden mail bulunamadı.",
+  "preview.open_in_gmail_title": "Bu maili seçili hesapta Gmail'de açar",
   "copy.done": "{text} panoya kopyalandı.",
   "select.picked": "{senders} seçildi ({mails})",
   "select.hidden_by_filter": "{count} tanesi filtre yüzünden görünmüyor",
