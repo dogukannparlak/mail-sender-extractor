@@ -464,7 +464,8 @@ def api_scan_status():
 @app.route('/activity-log')
 def log_page():
     paths = _page_paths()
-    return render_template('activity_log.html', events=activity.recent(paths) if paths else [])
+    summary = activity.monthly_summary(paths, subscriptions.exit_times(paths)) if paths else []
+    return render_template('activity_log.html', events=activity.recent(paths) if paths else [], summary=summary)
 
 
 # --- Abonelikler ve bildirimler ----------------------------------------------

@@ -79,6 +79,11 @@ def rows(paths, cache, only_links=False, include_exited=False):
     return sorted(result, key=lambda i: -i['sayi'])
 
 
+def exit_times(paths):
+    """Çıkıldı işaretlerinin zamanları (aylık özet için)."""
+    return [e.get('zaman') for e in read_json(paths.subscriptions, {}).get('cikilanlar', {}).values()]
+
+
 def exited_addresses(paths):
     """Çıkıldı olarak işaretli (otomatik ya da elle) gönderen adresleri."""
     return set(read_json(paths.subscriptions, {}).get('cikilanlar', {}))

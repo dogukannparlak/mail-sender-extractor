@@ -474,6 +474,26 @@ def test_activity_log_page_filters_by_type_and_errors(ui_page, server_url):
     assert page.locator('#noMatch').is_visible()
 
 
+def test_activity_log_month_summary_keeps_its_own_rows(ui_page, server_url, monkeypatch):
+    import time
+    from mail_cleaner import activity
+    paths = accounts.AccountPaths('demo@ornek.example')
+    activity.record(paths, 'silme', kapsam='all', toplam=7, gonderenler={'a@x.example': 7})
+    old = time.time() - 70 * 24 * 3600
+    with monkeypatch.context() as m:  # yalnız bu yama geri alınır; fixture'ların yamaları kalır
+        m.setattr(activity.time, 'time', lambda: old)
+        activity.record(paths, 'silme', kapsam='all', toplam=3, gonderenler={'b@x.example': 3})
+    page = ui_page
+    page.goto(f'{server_url}/activity-log?account=demo@ornek.example')
+
+    assert '7 mail temizlendi' in page.locator('.month-summary').inner_text()
+    page.click('.month-history summary')
+    page.select_option('#sort', 'time:asc')  # liste betiği özet tablosunun satırlarına dokunmamalı
+    assert page.locator('.month-history tbody tr').count() >= 1
+    assert all('Çöp' not in r for r in page.locator('.month-history tbody tr').all_inner_texts())
+    assert page.locator('#logTable tbody tr').count() == 3  # fixture taraması + iki silme
+
+
 def test_language_picker_switches_the_whole_page_and_is_remembered(ui_page, server_url):
     page = ui_page
     assert page.locator('#scanBtn').inner_text() == 'Gelen Kutusunu Tara'

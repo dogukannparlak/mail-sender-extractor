@@ -47,6 +47,11 @@
   .toolbar input[type=search], .toolbar select { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
   .toolbar input[type=search] { min-width: 240px; }
   .toolbar .result-count { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .month-summary { margin: 14px 0 18px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+  .month-summary h2 { margin: 0; font-size: 15px; }
+  .month-history { margin-top: 8px; font-size: 13px; }
+  .month-history summary { cursor: pointer; color: var(--muted); }
+  .month-history table { margin-top: 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
   .chip { padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 12px; color: var(--muted); }
   .chip.warn { color: var(--err); border-color: var(--err); }

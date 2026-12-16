@@ -15,6 +15,8 @@ All notable changes are documented here. The format follows
 - Main page filters: senders quiet for 1+/3+/6+/12+ months, and senders mailing 1+/3+/7+ times a week (mails divided
   by the weeks between their first and last mail, at least one week). Senders without dates (old cache) are hidden
   while these filters are on.
+- Activity log: "This month" summary (mails cleaned up net of undos, senders unsubscribed from, including manual
+  marks) and a table of earlier months.
 
 ### Changed
 - CI installs Playwright and Chromium, so the browser tests run on every push instead of being skipped.

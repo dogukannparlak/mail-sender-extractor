@@ -8,6 +8,25 @@
   {% set current_page = 'activity-log' %}{% include '_nav.html' %}
   <h1>{{ t('nav.activity_log') }}{% if page_account %} · {{ page_account }}{% endif %}</h1>
   <p class="hint">{{ tn('log.hint', events | length) }} {{ t('log.file') }} <code>accounts/{{ page_account }}/activity_log.jsonl</code></p>
+  {% if summary %}{% set now = summary[0] %}
+  <section class="month-summary" aria-labelledby="monthTitle">
+    <h2 id="monthTitle">{{ t('log.month_title', month=t('month.' ~ now.ay), year=now.yil) }}</h2>
+    <div class="chips">
+      <span class="chip good">{{ tn('log.month_cleaned', now.temizlenen) }}</span>
+      <span class="chip good">{{ tn('log.month_unsubscribed', now.cikis) }}</span>
+      {% if now.geri_alinan %}<span class="chip">{{ tn('log.month_restored', now.geri_alinan) }}</span>{% endif %}
+    </div>
+    {% if summary | length > 1 %}
+    <details class="month-history">
+      <summary>{{ t('log.month_history') }}</summary>
+      <table>
+        <thead><tr><th>{{ t('log.col_month') }}</th><th>{{ t('log.col_cleaned') }}</th><th>{{ t('log.col_restored') }}</th><th>{{ t('log.col_unsubscribed') }}</th></tr></thead>
+        <tbody>{% for m in summary[1:] %}<tr><td>{{ t('month.' ~ m.ay) }} {{ m.yil }}</td><td>{{ m.temizlenen }}</td><td>{{ m.geri_alinan }}</td><td>{{ m.cikis }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
   {% if events %}
   <div class="chips">
     <span class="chip">{{ tn('log.chip_total', events | length) }}</span>
@@ -26,7 +45,7 @@
     <span class="result-count" id="count" aria-live="polite"></span>
   </div>
   <div class="table-wrap">
-  <table>
+  <table id="logTable">
     <thead><tr><th>{{ t('common.time') }}</th><th>{{ t('log.col_action') }}</th><th>{{ t('log.col_details') }}</th></tr></thead>
     <tbody>
     {% for e in events %}
@@ -75,7 +94,7 @@
 const $ = id => document.getElementById(id);
 if ($('sort')) {
   setupList({
-    rows: [...document.querySelectorAll('tbody tr')], search: $('q'), sort: $('sort'), count: $('count'), noMatch: $('noMatch'),
+    rows: [...document.querySelectorAll('#logTable tbody tr')], search: $('q'), sort: $('sort'), count: $('count'), noMatch: $('noMatch'),
     selects: [{ el: $('fType'), attr: 'type' }], checks: [{ el: $('fError'), attr: 'error' }],
   });
 }

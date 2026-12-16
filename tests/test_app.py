@@ -1375,6 +1375,36 @@ def test_senders_payload_has_first_and_last_mail_dates(client):
     assert (senders['a@example.com']['ilk_mail'], senders['a@example.com']['son_mail']) == (1_000, 5_000)
     assert 'ilk_mail' not in senders['old@example.com'] and 'son_mail' not in senders['old@example.com']
 
+def test_monthly_summary_nets_undos_and_counts_exits_per_month(client, monkeypatch):
+    import time as time_module
+    from mail_cleaner import activity, subscriptions
+    from mail_cleaner.storage import write_json
+    paths = acct_paths()
+    nov = time_module.mktime((2026, 11, 20, 12, 0, 0, 0, 0, -1))
+    dec = time_module.mktime((2026, 12, 10, 12, 0, 0, 0, 0, -1))
+    events = [(nov, 'silme', {'toplam': 100}), (dec, 'silme', {'toplam': 1_000}), (dec, 'silme', {'toplam': 300}),
+              (dec, 'geri_alma', {'geri_alinan': 60}), (dec, 'silme', {'toplam': 5, 'hata': 'x'}), (dec, 'tarama', {'mail': 9})]
+    write_json(paths.subscriptions, {'cikilanlar': {f'{i}@x.com': {'zaman': dec, 'yontem': 'auto', 'uyarilan': 0}
+                                                     for i in range(18)} | {'n@x.com': {'zaman': nov, 'yontem': 'manual'}}})
+    with monkeypatch.context() as m:  # yalnız saat yaması geri alınır; fixture'ların yamaları kalır
+        for when, action, details in events:
+            m.setattr(activity.time, 'time', lambda when=when: when)
+            activity.record(paths, action, **details)
+        m.setattr(activity.time, 'time', lambda: dec + 3600)
+        summary = activity.monthly_summary(paths, subscriptions.exit_times(paths))
+
+    assert [(s['yil'], s['ay'], s['temizlenen'], s['geri_alinan'], s['cikis']) for s in summary] == [
+        (2026, 12, 1_240, 60, 18), (2026, 11, 100, 0, 1)]
+    page = client.get('/activity-log').get_data(as_text=True)
+    assert 'Önceki aylar' in page and 'Kasım 2026' in page
+
+
+def test_monthly_summary_always_shows_this_month(client):
+    from mail_cleaner import activity
+    summary = activity.monthly_summary(acct_paths())
+    assert len(summary) == 1 and summary[0]['temizlenen'] == 0 and summary[0]['cikis'] == 0
+    assert '0 mail temizlendi' in client.get('/activity-log').get_data(as_text=True)
+
 # --- Uygulama içi araçlar (ayarlar, dışa aktarma, belgeler) --------------------
 
 def test_update_env_file_keeps_comments_and_other_lines(tmp_path):
