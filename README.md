@@ -22,8 +22,10 @@ Use **make demo** for fake accounts, **make run** for the local server and **mak
 
 ## Download (macOS)
 
-Get `Mail-Sender-Extractor-0.5.0.dmg` from the [Releases](https://github.com/dogukannparlak/mail-sender-extractor/releases)
-page, drag the app to Applications. The app is not signed: on first launch right-click it › **Open**.
+Get `Mail-Sender-Extractor-0.6.0.dmg` from the [Releases](https://github.com/dogukannparlak/mail-sender-extractor/releases)
+page for Apple silicon Macs. Verify the SHA-256 checksum, open the image and drag the app to Applications.
+The public build uses an ad hoc signature and has no Apple notarization. macOS may block it.
+In-app package installation requires matching Apple team signatures, so use manual installation for this build.
 Everything else (Google Cloud client, adding accounts) is explained in the in-app **Help** or [setup](doc/setup.md).
 
 ## Quick start

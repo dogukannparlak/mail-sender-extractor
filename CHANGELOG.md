@@ -4,9 +4,16 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-20
 
 ### Added
+- Account sidebar, combined read-only list, sender previews, command palette and localized macOS menus.
+- Archive, label and mark as read with a five-action undo history per account. Background trash and restore with progress.
+- Saved searches, smart lists, attachment counts, size estimates, weekly activity and subscription rankings.
+- Resumable scans, virtual scrolling and optional Gmail filters with separate authorization.
+- Keychain storage for new macOS sign-ins, opt-in migration and backup restore without access or refresh tokens.
+- Manual release checks and rollback for matching Apple team-signed installations. The public DMG uses ad hoc signing.
+- Separate read-only CLI authorization, CSRF tokens and pinned connections for one-click unsubscribe.
 - Subscriptions page: protected senders carry a 🔒 badge; each row can copy the address, copy a `from:` search for
   Gmail, and open the sender's newest mail in Gmail (in the selected account).
 - Subscriptions page: a confirmed one-click unsubscribe that failed is shown on the row until the sender is marked
@@ -18,14 +25,12 @@ All notable changes are documented here. The format follows
   while these filters are on.
 - Activity log: "This month" summary (mails cleaned up net of undos, senders unsubscribed from, including manual
   marks) and a table of earlier months.
-- Setting "Check for new mail on open" (`CHECK_ON_OPEN`, off by default): runs "Anything new?" for every account when
-  the main page opens, once per window; a notice appears only when something is new.
-- macOS app: menu bar icon with "Open window", "Anything new?" (the result and new-mail count appear in the menu and
-  next to the icon; "N new mails · scan" opens the window and scans every account), the two settings below and Quit.
+- The app and menu bar show unread inbox messages across signed-in accounts. Scanning does not reset this count.
+- Optional check on open (`CHECK_ON_OPEN`), per-account sign-in warnings and last successful check times.
 - macOS app: closing the window keeps the app running in the menu bar without a Dock icon (`RUN_IN_BACKGROUND`, on by
   default); quit with ⌘Q or the menu bar's Quit. While hidden, plain quit requests from other apps (for example
   helpers that quit windowless apps) are refused; logout and shutdown still quit it.
-- macOS app: background "Anything new?" check every N minutes (`BACKGROUND_CHECK_MINUTES`, default 60, 0 = off).
+- macOS app: background unread count refresh every N minutes (`BACKGROUND_CHECK_MINUTES`, default 60, 0 = off).
 - macOS app: "Open at login" in the menu bar and on the Settings page (`SMAppService`, off by default; errors are
   shown, approval in System Settings is opened when needed). When started at login the window stays hidden.
 - macOS build: the app is signed with an "Apple Development" certificate when one is in the keychain (ad-hoc
