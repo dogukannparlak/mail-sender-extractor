@@ -4,7 +4,7 @@
   fetched with Gmail batch requests, with a progress bar and a time estimate. Gmail allows about 300 message reads per minute per
   user, so the app paces itself to that quota instead of hitting rate limits (10,000 messages ≈ 35 minutes the first time). The headers
   it read are cached per account, so **later scans only read the new messages**. Quick scans refresh categories and spam using Gmail label ID lists. Full scans read all headers again.
-- **New mail** counts messages missing from the last scan cache when checked. The menu bar lists account states and the home page flags expired sessions. Open settings, the data folder and configuration help from the macOS application menu.
+- **Unread mail** counts unread inbox messages across signed-in accounts. Scans do not reset the count. The menu bar lists account states and the home page flags expired sessions. Open settings, the data folder and configuration help from the macOS application menu.
 - **All accounts** displays saved counts by sender and account. Moving to Trash and undoing run in the background for one account at a time. Progress counts senders when moving and messages when restoring.
 - **Attachment counts** can be enabled in Settings. Each message counts once even with several attachments.
 - **Scan all accounts at once:** Gmail counts the quota per account, so **Scan all accounts** runs every account in parallel with one

@@ -101,9 +101,9 @@ checks = {}
 
 def record_check(account, started=None, **values):
     with lock:
-        if started and (scan_state(account)['running'] or checks.get(account, {}).get('checked_at', 0) > started):
+        if started and checks.get(account, {}).get('checked_at', 0) > started:
             return
-        checks[account] = {'account': account, 'new': 0, 'scanned': True, 'error': None,
+        checks[account] = {'account': account, 'error': None,
                            'checked_at': time.time(), **values}
 
 

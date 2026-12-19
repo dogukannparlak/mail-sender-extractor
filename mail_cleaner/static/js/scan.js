@@ -191,25 +191,20 @@ async function resumeScanIfRunning() {
 }
 
 
-// "Yeni bir şey var mı?": bütün hesaplarda yalnız id listesine bakar; hiçbir şey okunmaz ya da yazılmaz.
-// quiet: otomatik kontrolde "yeni bir şey yok" bildirimi gösterilmez (yalnız bulgu ya da hata).
-async function checkForNew({ quiet = false } = {}) {
+// Gmail'in gelen kutusu sayacını yenile. Tarama önbelleğine dokunmaz.
+async function checkUnread({ quiet = false } = {}) {
   setBusy(true);
   $('checkNewBtn').textContent = t('scan.checking');
   try {
     const { accounts } = await api('/api/scan/check', {});
     const failed = accounts.filter(a => a.error);
-    const found = accounts.filter(a => !a.error && !a.running && (a.new > 0 || !a.scanned));
+    const found = accounts.filter(a => a.unread > 0);
     const details = [
-      ...found.map(a => a.scanned ? t('scan.check_account_new', { account: a.account, count: tn('unit.mail', a.new) })
-                                  : t('scan.check_account_never', { account: a.account })),
+      ...found.map(a => t('scan.check_account_unread', { account: a.account, count: a.unread })),
       ...failed.map(a => `${a.account}: ${a.error}`),
     ];
-    if (found.length) {
-      notify(tn('scan.check_found', found.length), {
-        error: failed.length > 0, details,
-        action: { label: t('scan.check_scan_now'), onclick: () => scanAllAccounts() },
-      });
+    if (found.length && !quiet) {
+      notify(tn('scan.check_found', found.length), { error: failed.length > 0, details });
     } else if (failed.length) {
       notify(t('scan.check_failed'), { error: true, details });
     } else if (!quiet) {
@@ -229,5 +224,5 @@ async function checkOnOpen() {
   if (document.querySelector('main').dataset.checkOnOpen !== '1') return;
   if (sessionStorage.getItem('checkedOnOpen') || !state.account || state.busy) return;
   sessionStorage.setItem('checkedOnOpen', '1');
-  await checkForNew({ quiet: true });
+  await checkUnread({ quiet: true });
 }

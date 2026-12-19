@@ -14,9 +14,9 @@ from googleapiclient.errors import HttpError
 from . import accounts, activity, mailbox, migrate, protected, state, subscriptions
 from .config import settings
 from .i18n import COOKIE_NAME, LANGUAGES, current_language, messages_for, t, tn, use_language
-from .gmail import quota
+from .gmail import gmail_execute, quota
 from .mailbox import extract_email
-from .scanner import extract_senders, list_scan_ids
+from .scanner import extract_senders
 from .storage import read_json, write_json
 from .unsubscribe import find_unsubscribe_info
 from . import auth, storage
@@ -347,7 +347,6 @@ def _scan(service, paths, full):
         write_json(paths.scan_ids, scan_ids)
         write_json(paths.scan_cache, cache, compact=True)
         mailbox.clear_verify_cache(account)
-        state.record_check(account, new=0)
         state.update_scan(account, error=None)
         try:
             subscriptions.after_scan(paths, cache)
@@ -429,9 +428,7 @@ def api_scan_all():
 def mail_summary():
     rows = []
     for name in accounts.list_accounts():
-        row = state.check_snapshot(name)
-        row['running'] = state.snapshot(name)['running']
-        rows.append(row)
+        rows.append(state.check_snapshot(name))
     for name in accounts.signed_out():
         rows.append({'account': name, 'signed_out': True})
     return rows
@@ -439,7 +436,9 @@ def mail_summary():
 
 @app.get('/api/mail-summary')
 def api_mail_summary():
-    return jsonify(accounts=mail_summary())
+    from .menubar import unread_total
+    rows = mail_summary()
+    return jsonify(accounts=rows, unread=unread_total(rows))
 
 
 @app.get('/combined')
@@ -472,17 +471,14 @@ def api_scan_cancel_all():
 
 
 def _check_account(name, lang):
-    """Gmail'de önbellekte olmayan mail var mı? Yalnız id listesini okur (başlık okumaz, hiçbir şey yazmaz)."""
+    """Gelen kutusunun okunmamış ileti sayısını Gmail etiketinden alır."""
     with use_language(lang):
-        result = {'account': name, 'new': 0, 'gone': 0, 'scanned': True, 'running': False, 'error': None}
+        result = {'account': name, 'error': None}
         try:
-            if state.snapshot(name)['running']:
-                return {**result, 'running': True}
-            cache = read_json(accounts.AccountPaths(name).scan_cache, None)
-            ids = set(list_scan_ids(accounts.get_service(name)))
-            if cache is None:
-                return {**result, 'scanned': False, 'new': len(ids)}
-            return {**result, 'new': len(ids - set(cache)), 'gone': len(set(cache) - ids)}
+            service = accounts.get_service(name)
+            label = gmail_execute(service.users().labels().get(
+                userId='me', id='INBOX', fields='messagesUnread'), 'labels.get', service)
+            return {**result, 'unread': label['messagesUnread']}
         except HttpError as e:
             return {**result, 'error': _http_error_message(e), 'reauth': e.status_code == 401}
         except RefreshError:
@@ -495,7 +491,6 @@ def _check_account(name, lang):
 @app.route('/api/scan/check', methods=['POST'])
 @handle_errors
 def api_scan_check():
-    """Bütün hesaplarda "yeni bir şey var mı?" kontrolü: taramadan çok daha hafif, hesaplar aynı anda kontrol edilir."""
     return jsonify({'accounts': check_all(current_language())})
 
 
@@ -506,8 +501,7 @@ def check_all(lang):
     with ThreadPoolExecutor(max_workers=max(1, len(names))) as pool:
         results = list(pool.map(lambda n: _check_account(n, lang), names))
     for result in results:
-        if not result['running']:
-            state.record_check(**result, started=started)
+        state.record_check(**result, started=started)
     return results
 
 

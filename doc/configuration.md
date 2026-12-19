@@ -16,9 +16,9 @@ cp .env.example .env
 | `FLASK_DEBUG` | `0` | Flask debug mode (development only) |
 | `COMPACT_FILES` | `0` | `0` = the JSON files the app writes are indented and easy to read, `1` = one compact line |
 | `RUN_IN_BACKGROUND` | `1` | macOS app: `1` = closing the window keeps the app running in the menu bar; quit with ⌘Q or the menu bar's Quit |
-| `BACKGROUND_CHECK_MINUTES` | `60` | macOS app: minutes between background "Anything new?" checks (`0` = off); the result shows in the menu bar |
+| `BACKGROUND_CHECK_MINUTES` | `60` | macOS app: minutes between background "Refresh unread count" checks (`0` = off); the result shows in the menu bar |
 | `COUNT_ATTACHMENTS` | `0` | Set to `1` to run a paginated `has:attachment` query per scan and include counts in CSV. |
-| `CHECK_ON_OPEN` | `0` | `1` = run "Anything new?" for every account when the main page opens (once per window; a notice only if something is new) |
+| `CHECK_ON_OPEN` | `0` | `1` = run "Refresh unread count" for every account when the main page opens (once per window; a notice only on errors) |
 | `CREDENTIALS_PATH` | `credentials.json` | Optional shared OAuth client; normally each account brings its own file instead |
 | `ACCOUNTS_DIR` | `accounts` | Folder with one sub-folder per account |
 | `ACCOUNT_1`, `ACCOUNT_2`, … | empty | One line per account whose token file you already have: `address=token_path` (e.g. `tokens/second.json`) |

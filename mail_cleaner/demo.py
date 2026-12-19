@@ -77,6 +77,18 @@ class DemoMailbox:
     def users(self):
         return self
 
+    def labels(self):
+        mailbox = self
+
+        class Labels:
+            def get(self, userId, id, fields):
+                assert id == 'INBOX' and fields == 'messagesUnread'
+                return _Call(lambda: {'messagesUnread': sum(
+                    {'INBOX', 'UNREAD'} <= m['labels'] and not m['labels'] & {'TRASH', 'SPAM'}
+                    for m in mailbox.store.values())})
+
+        return Labels()
+
     def messages(self):
         return self
 

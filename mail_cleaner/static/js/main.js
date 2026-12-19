@@ -4,7 +4,7 @@ $('scanBtn').addEventListener('click', () => scanInbox());
 $('fullScanBtn').addEventListener('click', () => scanInbox(true));
 $('scanAllBtn').addEventListener('click', () => scanAllAccounts());
 $('fullScanAllBtn').addEventListener('click', () => scanAllAccounts(true));
-$('checkNewBtn').addEventListener('click', checkForNew);
+$('checkNewBtn').addEventListener('click', checkUnread);
 $('cancelScanBtn').addEventListener('click', cancelScan);
 $('deleteBtn').addEventListener('click', deleteSelected);
 $('unsubBtn').addEventListener('click', unsubscribeSelected);
@@ -84,7 +84,7 @@ $('useSharedClientBtn').addEventListener('click', () => {
 $('removeAccountBtn').addEventListener('click', removeAccount);
 $('reauthBtn').addEventListener('click', () => signIn({ pending: state.account, reauth: true }, state.account));
 
-// Menü çubuğundaki "N yeni mail · tara" pencereyi /?scan=all ile açar: bütün hesaplar taranır.
+// Menü çubuğundaki "Tüm hesapları tara" pencereyi /?scan=all ile açar: bütün hesaplar taranır.
 async function scanFromMenuBar() {
   const params = new URLSearchParams(location.search);
   if (params.get('scan') !== 'all') return false;

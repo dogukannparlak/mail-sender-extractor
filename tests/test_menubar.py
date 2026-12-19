@@ -10,20 +10,16 @@ def client():
     return web.app.test_client()
 
 
-def result(account='a@x.com', new=0, scanned=True, running=False, error=None):
-    return {'account': account, 'new': new, 'gone': 0, 'scanned': scanned, 'running': running, 'error': error}
+def test_unread_total_ignores_signed_out_and_failed_accounts():
+    rows = [{'unread': 3}, {'unread': 7, 'error': 'boom'}, {'signed_out': True},
+            {'unread': 9, 'reauth': True}, {'unknown': True}, {'unread': 2}]
+    assert menubar.unread_total(rows) == 5
 
 
-def test_summary_counts_new_mail_and_ignores_running_and_failed_accounts():
-    results = [result(new=3), result(new=4, running=True), result(new=9, error='boom'), result(new=2)]
-    assert menubar.summarize(results) == (5, False, 'a@x.com: boom')
-
-
-def test_status_line_prefers_new_mail_then_unscanned_then_error():
-    assert menubar.status_line([result(new=2)], 'tr') == ('2 yeni mail · tara', '2')
-    assert menubar.status_line([result(scanned=False, new=50)], 'tr') == ('Taranmamış hesap var · tara', '•')
-    assert menubar.status_line([result(error='boom')], 'en') == ('Check failed: a@x.com: boom', '!')
-    assert menubar.status_line([result()], 'en') == ('Nothing new', '')
+def test_unread_total_distinguishes_zero_from_unavailable():
+    assert menubar.unread_total([{'unread': 0}]) == 0
+    assert menubar.unread_total([{'unknown': True}, {'reauth': True}]) is None
+    assert menubar.account_line({'unread': 2}, 'tr') == '2 okunmamış mail'
 
 
 def test_texts_have_the_same_keys_in_both_languages():

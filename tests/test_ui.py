@@ -391,7 +391,7 @@ def test_subscriptions_page_copies_address_and_search(ui_browser, server_url, de
     context.close()
 
 
-def test_check_on_open_runs_once_per_window_and_stays_quiet_when_nothing_is_new(ui_browser, server_url, demo_mode, monkeypatch):
+def test_check_on_open_runs_once_per_window_and_updates_counter_quietly(ui_browser, server_url, demo_mode, monkeypatch):
     from mail_cleaner import config
     context = ui_browser.new_context()
     page = context.new_page()
@@ -406,7 +406,7 @@ def test_check_on_open_runs_once_per_window_and_stays_quiet_when_nothing_is_new(
     page.reload()
     page.wait_for_load_state('networkidle')
     assert len(checks) == 1
-    assert not page.locator('#notice').is_visible() or 'Yeni' not in page.locator('#notice').inner_text()
+    assert not page.locator('#notice').is_visible()
 
     page.reload()  # aynı pencerede ikinci açılış: tekrar kontrol etmez
     page.wait_for_load_state('networkidle')
@@ -539,7 +539,9 @@ def test_summary_attachments_and_combined_view(ui_browser, server_url, demo_mode
     monkeypatch.setattr(web.settings, 'count_attachments', True)
     context, page = _open(ui_browser, server_url)
     try:
-        page.wait_for_selector('#mailSummary >> text=0 yeni mail', timeout=6000)
+        page.click('#checkNewBtn')
+        count = sum({'INBOX', 'UNREAD'} <= msg['labels'] for box in demo_mode.values() for msg in box.store.values())
+        page.wait_for_selector(f'#mailSummary >> text={count} okunmamış mail', timeout=6000)
         assert page.locator('.sender-row .badge', has_text='ekli mail').count() > 0
         page.click('#combinedLink')
         page.wait_for_selector('table tbody tr')

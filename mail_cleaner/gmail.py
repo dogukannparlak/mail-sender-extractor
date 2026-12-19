@@ -42,7 +42,7 @@ MAX_ATTEMPTS = 5
 # Gmail kullanıcı kotası dakikada 6.000 birim; mail okuma (messages.get) 20 birim,
 # yani dakikada en fazla ~300 mail okunabilir (developers.google.com/workspace/gmail/api/reference/quota,
 # 2026-10-28). Kotaya çarpıp 429 yemek yerine harcamayı önceden sınırlıyoruz; biraz pay bırakıldı.
-QUOTA_UNITS = {'get': 20, 'list': 5, 'batchModify': 50, 'untrash': 5}
+QUOTA_UNITS = {'labels.get': 1, 'get': 20, 'list': 5, 'batchModify': 50, 'untrash': 5}
 
 
 class QuotaLimiter:

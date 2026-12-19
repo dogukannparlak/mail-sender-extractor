@@ -104,6 +104,8 @@ async function pollMutation(job) {
     job = await api('/api/mutation/status');
     if (job.id !== id) throw new Error(t('job.lost'));
   }
+  // Taşıma ve geri alma gelen kutusundaki okunmamış ileti sayısını değiştirebilir.
+  api('/api/scan/check', {}).then(refreshSummary).catch(() => {});
   if (job.error) throw new Error(job.error);
   return job.result;
 }

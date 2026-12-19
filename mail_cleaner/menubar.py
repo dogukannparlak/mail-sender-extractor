@@ -8,16 +8,16 @@ import time
 
 TEXTS = {
     'tr': {'open': 'Uygulamayı aç', 'out': 'Çıkış yapıldı', 'reauth': 'Yeniden giriş gerekli',
-           'unknown': 'Kontrol edilmedi', 'running': 'Taranıyor', 'count': '{count} yeni mail', 'check': 'Yeni bir şey var mı?', 'checking': 'Kontrol ediliyor…',
-           'nothing_new': 'Yeni bir şey yok', 'new_mail': '{count} yeni mail · tara', 'never_scanned': 'Taranmamış hesap var · tara',
+           'unknown': 'Kontrol edilmedi', 'count': '{count} okunmamış mail', 'check': 'Okunmamışları yenile',
+           'checking': 'Kontrol ediliyor…', 'scan': 'Tüm hesapları tara',
            'check_failed': 'Kontrol başarısız: {error}', 'last_check': 'Son kontrol: {time}',
            'background': 'Pencere kapanınca arka planda çalış', 'login': 'Oturum açılışında başlat', 'quit': 'Çık',
            'login_needs_approval': 'Sistem Ayarları › Genel › Giriş Öğeleri\'nde onay bekliyor',
            'login_unavailable': 'Yalnız /Applications\'taki uygulamadan açılabilir',
            'login_failed': 'Oturum açılışı ayarlanamadı: {error}'},
     'en': {'open': 'Open app', 'out': 'Signed out', 'reauth': 'Sign in again',
-           'unknown': 'Not checked', 'running': 'Scanning', 'count': '{count} new', 'check': 'Anything new?', 'checking': 'Checking…',
-           'nothing_new': 'Nothing new', 'new_mail': '{count} new mails · scan', 'never_scanned': 'An account is not scanned yet · scan',
+           'unknown': 'Not checked', 'count': '{count} unread', 'check': 'Refresh unread count',
+           'checking': 'Checking…', 'scan': 'Scan all accounts',
            'check_failed': 'Check failed: {error}', 'last_check': 'Last check: {time}',
            'background': 'Keep running when the window closes', 'login': 'Open at login', 'quit': 'Quit',
            'login_needs_approval': 'Waiting for approval in System Settings › General › Login Items',
@@ -29,41 +29,20 @@ TEXTS = {
 LOGIN_NOT_REGISTERED, LOGIN_ENABLED, LOGIN_REQUIRES_APPROVAL, LOGIN_NOT_FOUND = 0, 1, 2, 3
 
 
-def summarize(results):
-    """`_check_account` sonuçlarından menü özeti: (yeni mail toplamı, taranmamış hesap var mı, ilk hata ya da None)."""
-    new = sum(r['new'] for r in results if r['scanned'] and not r['error'] and not r['running'])
-    never = any(not r['scanned'] and not r['error'] for r in results)
-    error = next((f"{r['account']}: {r['error']}" for r in results if r['error']), None)
-    return new, never, error
-
-
-def status_line(results, language):
-    """Menüdeki durum satırı ve simge yanındaki kısa metin (yeni mail sayısı, yoksa boş)."""
-    text = TEXTS[language]
-    new, never, error = summarize(results)
-    if new:
-        return text['new_mail'].format(count=new), str(new)
-    if never:
-        return text['never_scanned'], '•'
-    if error:
-        return text['check_failed'].format(error=error), '!'
-    return text['nothing_new'], ''
+def unread_total(rows):
+    counts = [r['unread'] for r in rows if 'unread' in r and not (
+        r.get('error') or r.get('reauth') or r.get('signed_out'))]
+    return sum(counts) if counts else None
 
 
 def account_line(row, language):
     text = TEXTS[language]
-    for field, label in [('signed_out', 'out'), ('reauth', 'reauth'), ('running', 'running'), ('unknown', 'unknown')]:
+    for field, label in [('signed_out', 'out'), ('reauth', 'reauth'), ('unknown', 'unknown')]:
         if row.get(field):
             return text[label]
     if row.get('error'):
         return text['check_failed'].format(error=row['error'])
-    if not row['scanned']:
-        return text['never_scanned'].split(' · ')[0]
-    return text['count'].format(count=row['new'])
-
-
-def counted(rows):
-    return [r for r in rows if not (r.get('unknown') or r.get('signed_out') or r.get('reauth') or r.get('running'))]
+    return text['count'].format(count=row['unread'])
 
 
 def login_item_available():
@@ -267,12 +246,9 @@ def install(window, language, settings, check_all, on_scan_request, summary):
         if rows == state['results']:
             return
         state['results'] = rows
-        valid = counted(rows)
-        badge = status_line(valid, language)[1]
-        if any(r['scanned'] and not r['error'] for r in valid):
-            badge = str(summarize(valid)[0])
-        elif any(r.get('reauth') for r in rows):
-            badge = '!'
+        total = unread_total(rows)
+        failed = any(r.get('reauth') or r.get('error') for r in rows)
+        badge = str(total) if total is not None else ('!' if failed else '')
         item.button().setTitle_(badge)
 
     def refresh_menu():
@@ -282,11 +258,9 @@ def install(window, language, settings, check_all, on_scan_request, summary):
         add(text['open'], 'openWindow:')
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
         rows = state['results']
-        valid = counted(rows)
-        if valid:
-            line, _ = status_line(valid, language)
-            new, never, _ = summarize(valid)
-            add(line, 'scan:' if (new or never) else None)
+        total = unread_total(rows)
+        if total is not None:
+            add(text['count'].format(count=total))
         for row in rows:
             add(f"{row['account']}  ·  {account_line(row, language)}")
         checked = max((r.get('checked_at', 0) for r in rows), default=0)
@@ -294,6 +268,8 @@ def install(window, language, settings, check_all, on_scan_request, summary):
             add(text['last_check'].format(time=time.strftime('%H:%M', time.localtime(checked))))
         busy = state['checked_at'] == 'running'
         add(text['checking'] if busy else text['check'], 'check:', enabled=not busy)
+        if any(not r.get('signed_out') for r in rows):
+            add(text['scan'], 'scan:')
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(text['background'], 'toggleBackground:', checked=settings.run_in_background)
         login, available = login_item_status(), login_item_available()

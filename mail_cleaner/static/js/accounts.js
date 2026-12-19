@@ -115,6 +115,7 @@ async function signIn(payload, expected = null) {
         notify(t('account.added', { account: status.account }));
         setBusy(false);
         await loadAccounts(status.account);
+        api('/api/scan/check', {}).then(refreshSummary).catch(() => {});
         return;
       }
       if (status.state === 'error') throw new Error(status.error);
@@ -147,16 +148,13 @@ async function removeAccount() {
 
 async function refreshSummary() {
   try {
-    const { accounts } = await api('/api/mail-summary');
-    const valid = accounts.filter(a => a.scanned && !a.running && !a.reauth && !a.error);
-    const total = valid.reduce((n, a) => n + a.new, 0);
+    const { accounts, unread } = await api('/api/mail-summary');
     const box = $('mailSummary');
     box.hidden = !accounts.length;
-    box.replaceChildren(el('strong', {}, valid.length ? t('summary.new', { count: total }) : t('summary.unknown')));
+    box.replaceChildren(el('strong', {}, unread != null ? t('summary.unread', { count: unread }) : t('summary.unknown')));
     for (const a of accounts) {
       const message = a.signed_out ? t('summary.out') : a.reauth ? t('summary.reauth') :
-        a.error ? a.error : a.running ? t('summary.running') : a.unknown ? t('summary.unchecked') :
-        !a.scanned ? t('summary.never') : '';
+        a.error || (a.unknown ? t('summary.unchecked') : '');
       if (message) box.append(el('span', { class: a.reauth || a.error ? 'session-error' : '' }, a.account + ' · ' + message));
     }
   } catch { /* Yerel özet geçici olarak erişilemiyorsa son görünümü koru. */ }
