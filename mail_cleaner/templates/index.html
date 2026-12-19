@@ -15,6 +15,7 @@
     <button id="reauthBtn" type="button" class="small-btn" hidden title="{{ t('account.reauth_title') }}">{{ t('account.reauth') }}</button>
     <button id="removeAccountBtn" type="button" class="small-btn" hidden>{{ t('account.remove') }}</button>
   </div>
+  <a class="log-link" id="combinedLink" href="/combined" hidden>{{ t('summary.all') }}</a>
   <span class="summary" id="grandTotal"></span>
   <label class="language-pick" title="{{ t('lang.label') }}">{{ icon('language') }}<select id="languageSelect" aria-label="{{ t('lang.label') }}">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
   </div>
@@ -43,6 +44,7 @@
 </header>
 
 <main{% if check_on_open %} data-check-on-open="1"{% endif %}>
+  <div id="mailSummary" role="status" hidden></div>
   <div id="notice" role="status" aria-live="polite"></div>
 
   <p class="note">

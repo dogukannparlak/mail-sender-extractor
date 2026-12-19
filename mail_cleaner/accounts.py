@@ -58,6 +58,10 @@ def list_accounts():
     return sorted(name for name in names if os.path.exists(AccountPaths(name).token))
 
 
+def signed_out():
+    return sorted((_folder_names() | set(EXTRA_ACCOUNT_TOKENS)) - set(list_accounts()))
+
+
 def list_pending():
     """Girişi bekleyen hesaplar: klasörüne istemci dosyası konmuş ama henüz token'ı olmayanlar."""
     return sorted(name for name in _folder_names()
@@ -125,6 +129,8 @@ def sign_in_plan(client_config=None, pending=None, reauth=False):
         pending = str(pending).strip().lower()
         # reauth: token'ı geçersizleşmiş (süresi dolmuş / izni geri alınmış) mevcut hesap, kendi klasöründeki istemciyle yeniden girer
         renewable = reauth and pending in list_accounts() and os.path.exists(AccountPaths(pending).client)
+        if reauth and pending in list_accounts() and not renewable and has_shared_client():
+            return auth.validate_client_config(auth.load_client_config(auth.CREDENTIALS_PATH)), pending
         if pending not in list_pending() and not renewable:
             raise ValueError(t('err.no_pending_account', account=repr(pending)))
         return auth.validate_client_config(auth.load_client_config(AccountPaths(pending).client)), pending

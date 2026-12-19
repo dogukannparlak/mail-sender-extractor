@@ -74,6 +74,7 @@ async function pollScan() {
   } catch (err) {
     notifyError(t('scan.failed'), err);
   } finally {
+    refreshSummary();
     hideCancel();
     $('scanBtn').textContent = t('scan.start');
     setBusy(false);
@@ -162,6 +163,7 @@ async function pollAllScans(seen) {
     notifyError(t('scan.failed'), err);
   } finally {
     hideCancel();
+    refreshSummary();
     $('scanAllBtn').textContent = t('scan.all');
     setBusy(false);
   }
@@ -216,6 +218,7 @@ async function checkForNew({ quiet = false } = {}) {
   } catch (err) {
     notifyError(t('scan.check_failed'), err);
   } finally {
+    refreshSummary();
     $('checkNewBtn').textContent = t('scan.check');
     setBusy(false);
   }

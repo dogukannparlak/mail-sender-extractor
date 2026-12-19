@@ -24,7 +24,7 @@ bp = Blueprint('tools', __name__)
 RESOURCE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HELP_PAGES = ['README', 'setup', 'features', 'configuration', 'architecture', 'development']
 # Ayarlar sayfasından değiştirilebilen .env anahtarları (PORT/DEMO/hesap yolları dosyada elle kalır).
-EDITABLE = ('LANGUAGE', 'DEFAULT_SCOPE', 'GMAIL_QUOTA_PER_MINUTE', 'COMPACT_FILES', 'CHECK_ON_OPEN',
+EDITABLE = ('LANGUAGE', 'DEFAULT_SCOPE', 'GMAIL_QUOTA_PER_MINUTE', 'COMPACT_FILES', 'CHECK_ON_OPEN', 'COUNT_ATTACHMENTS',
             'RUN_IN_BACKGROUND', 'BACKGROUND_CHECK_MINUTES')
 
 
@@ -68,6 +68,7 @@ def current_values():
     s = config.settings
     return {'LANGUAGE': s.language, 'DEFAULT_SCOPE': s.default_scope,
             'GMAIL_QUOTA_PER_MINUTE': str(s.quota_per_minute), 'COMPACT_FILES': '1' if s.compact_files else '0',
+            'COUNT_ATTACHMENTS': '1' if s.count_attachments else '0',
             'CHECK_ON_OPEN': '1' if s.check_on_open else '0',
             'RUN_IN_BACKGROUND': '1' if s.run_in_background else '0',
             'BACKGROUND_CHECK_MINUTES': str(s.background_check_minutes)}
@@ -95,6 +96,7 @@ def api_settings():
     s = config.settings
     s.language, s.default_scope = candidate.language, candidate.default_scope
     s.quota_per_minute, s.compact_files = candidate.quota_per_minute, candidate.compact_files
+    s.count_attachments = candidate.count_attachments
     s.check_on_open = candidate.check_on_open
     s.run_in_background, s.background_check_minutes = candidate.run_in_background, candidate.background_check_minutes
     from . import web

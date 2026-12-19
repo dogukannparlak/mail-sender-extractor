@@ -145,13 +145,15 @@ def _trash_sender(service, paths, email, scope, undo, scan_ids):
     return len(message_ids), skipped
 
 
-def delete_senders(paths, senders, emails, scope):
+def delete_senders(paths, senders, emails, scope, progress=None):
     service = accounts.get_service(paths.account)
     saved = accounts.load_saved_senders(paths)
     scan_ids = load_scan_ids(paths)
     undo = {'zaman': time.time(), 'scope': scope, 'ids': [], 'inbox': [], 'unread': [], 'spam': [], 'gonderenler': {}}
     results = []
     finished = []
+    if progress:
+        progress(0, len(senders))
     try:
         for sender, email in zip(senders, emails):
             undo['gonderenler'][email.lower()] = saved.get(email.lower())
@@ -159,6 +161,8 @@ def delete_senders(paths, senders, emails, scope):
             if not deleted:
                 undo['gonderenler'].pop(email.lower())
             finished.append(email.lower())
+            if progress:
+                progress(len(finished), len(senders))
             results.append({'sender': sender, 'email': email, 'deleted': deleted, 'skipped': skipped})
     finally:
         accounts.remove_senders(paths, finished)
@@ -179,7 +183,7 @@ def undo_info(paths):
             'senders': sorted(undo['gonderenler'])}
 
 
-def undo_last(paths):
+def undo_last(paths, progress=None):
     """Son taşımayı geri alır: çöpten çıkarır, INBOX/UNREAD etiketlerini eski haline getirir."""
     undo = load_undo(paths)
     if not undo:
@@ -187,9 +191,17 @@ def undo_last(paths):
     service = accounts.get_service(paths.account)
     # Resmi yol messages.untrash; çöp boşaltılmışsa ya da 30 gün geçmişse mail 404 döner, atlanır.
     messages = service.users().messages()
-    restored = {msg_id for msg_id, resp in run_batched(
-        service, undo['ids'], lambda msg_id: messages.untrash(userId='me', id=msg_id), method='untrash')
-        if resp is not None}
+    restored = set()
+    total = len(undo['ids'])
+    if progress:
+        progress(0, total)
+    responses = run_batched(service, undo['ids'], lambda msg_id: messages.untrash(userId='me', id=msg_id),
+                            method='untrash')
+    for done, (msg_id, resp) in enumerate(responses, 1):
+        if resp is not None:
+            restored.add(msg_id)
+        if progress:
+            progress(done, total)
     batch_modify(service, [i for i in undo['inbox'] if i in restored], add=['INBOX'])
     batch_modify(service, [i for i in undo['unread'] if i in restored], add=['UNREAD'])
     batch_modify(service, [i for i in undo.get('spam', []) if i in restored], add=['SPAM'])

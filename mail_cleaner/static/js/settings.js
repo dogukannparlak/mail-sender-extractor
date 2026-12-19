@@ -30,6 +30,7 @@ document.getElementById('settingsForm').addEventListener('submit', e => {
     await post('/api/settings', {
       LANGUAGE: language, DEFAULT_SCOPE: form.DEFAULT_SCOPE.value,
       GMAIL_QUOTA_PER_MINUTE: form.GMAIL_QUOTA_PER_MINUTE.value, COMPACT_FILES: form.COMPACT_FILES.checked ? '1' : '0',
+      COUNT_ATTACHMENTS: form.COUNT_ATTACHMENTS.checked ? '1' : '0',
       CHECK_ON_OPEN: form.CHECK_ON_OPEN.checked ? '1' : '0',
       RUN_IN_BACKGROUND: form.RUN_IN_BACKGROUND.type === 'checkbox' ? (form.RUN_IN_BACKGROUND.checked ? '1' : '0') : form.RUN_IN_BACKGROUND.value,
       BACKGROUND_CHECK_MINUTES: form.BACKGROUND_CHECK_MINUTES.value,

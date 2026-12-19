@@ -67,7 +67,7 @@ class DemoMailbox:
                     if one_click:
                         headers.append({'name': 'List-Unsubscribe-Post', 'value': 'List-Unsubscribe=One-Click'})
                 self.store[f'demo{n:04d}'] = {
-                    'labels': labels,
+                    'labels': labels, 'attachment': n % 7 == 0,
                     'headers': headers,
                     'date': now_ms - rng.randint(0, 400) * 86_400_000,
                     'snippet': dataset['snippet'],
@@ -89,6 +89,8 @@ class DemoMailbox:
         if label_ids and not set(label_ids) <= msg['labels']:
             return False
         if q:
+            if 'has:attachment' in q and not msg.get('attachment'):
+                return False
             sender = re.search(r'from:"([^"]+)"', q)
             if sender:
                 from_value = next(h['value'] for h in msg['headers'] if h['name'] == 'From')

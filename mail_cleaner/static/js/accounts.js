@@ -5,6 +5,8 @@ window.currentAccount = () => state.account;
 window.onActiveAccountChanged = account => { if (!state.busy) switchAccount(account, false); };
 
 function renderAccounts() {
+  $('combinedLink').hidden = state.accounts.length < 2;
+  refreshSummary();
   const select = $('accountSelect');
   select.replaceChildren(...state.accounts.map(a => el('option', { value: a }, a)));
   select.value = state.account || '';
@@ -59,7 +61,7 @@ async function switchAccount(account, publish = true) {
   if (publish) api('/api/active-account', { account }).catch(() => { /* kaydedilemese de bu pencere çalışır */ });
   await load();
   await refreshUndo();
-  await resumeScanIfRunning();
+  if (!await resumeMutation()) await resumeScanIfRunning();
 }
 
 // Hesap ekleme penceresi: istemci dosyası seç, girişi bekleyen bir klasörü bağla ya da (varsa) ortak istemciyi kullan.
@@ -142,3 +144,22 @@ async function removeAccount() {
   }
 }
 
+
+async function refreshSummary() {
+  try {
+    const { accounts } = await api('/api/mail-summary');
+    const valid = accounts.filter(a => a.scanned && !a.running && !a.reauth && !a.error);
+    const total = valid.reduce((n, a) => n + a.new, 0);
+    const box = $('mailSummary');
+    box.hidden = !accounts.length;
+    box.replaceChildren(el('strong', {}, valid.length ? t('summary.new', { count: total }) : t('summary.unknown')));
+    for (const a of accounts) {
+      const message = a.signed_out ? t('summary.out') : a.reauth ? t('summary.reauth') :
+        a.error ? a.error : a.running ? t('summary.running') : a.unknown ? t('summary.unchecked') :
+        !a.scanned ? t('summary.never') : '';
+      if (message) box.append(el('span', { class: a.reauth || a.error ? 'session-error' : '' }, a.account + ' · ' + message));
+    }
+  } catch { /* Yerel özet geçici olarak erişilemiyorsa son görünümü koru. */ }
+}
+
+setInterval(() => { if (!document.hidden) refreshSummary(); }, 5000);

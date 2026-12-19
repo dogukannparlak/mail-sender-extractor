@@ -7,14 +7,16 @@ import threading
 import time
 
 TEXTS = {
-    'tr': {'open': 'Pencereyi aç', 'check': 'Yeni bir şey var mı?', 'checking': 'Kontrol ediliyor…',
+    'tr': {'open': 'Uygulamayı aç', 'out': 'Çıkış yapıldı', 'reauth': 'Yeniden giriş gerekli',
+           'unknown': 'Kontrol edilmedi', 'running': 'Taranıyor', 'count': '{count} yeni mail', 'check': 'Yeni bir şey var mı?', 'checking': 'Kontrol ediliyor…',
            'nothing_new': 'Yeni bir şey yok', 'new_mail': '{count} yeni mail · tara', 'never_scanned': 'Taranmamış hesap var · tara',
            'check_failed': 'Kontrol başarısız: {error}', 'last_check': 'Son kontrol: {time}',
            'background': 'Pencere kapanınca arka planda çalış', 'login': 'Oturum açılışında başlat', 'quit': 'Çık',
            'login_needs_approval': 'Sistem Ayarları › Genel › Giriş Öğeleri\'nde onay bekliyor',
            'login_unavailable': 'Yalnız /Applications\'taki uygulamadan açılabilir',
            'login_failed': 'Oturum açılışı ayarlanamadı: {error}'},
-    'en': {'open': 'Open window', 'check': 'Anything new?', 'checking': 'Checking…',
+    'en': {'open': 'Open app', 'out': 'Signed out', 'reauth': 'Sign in again',
+           'unknown': 'Not checked', 'running': 'Scanning', 'count': '{count} new', 'check': 'Anything new?', 'checking': 'Checking…',
            'nothing_new': 'Nothing new', 'new_mail': '{count} new mails · scan', 'never_scanned': 'An account is not scanned yet · scan',
            'check_failed': 'Check failed: {error}', 'last_check': 'Last check: {time}',
            'background': 'Keep running when the window closes', 'login': 'Open at login', 'quit': 'Quit',
@@ -46,6 +48,22 @@ def status_line(results, language):
     if error:
         return text['check_failed'].format(error=error), '!'
     return text['nothing_new'], ''
+
+
+def account_line(row, language):
+    text = TEXTS[language]
+    for field, label in [('signed_out', 'out'), ('reauth', 'reauth'), ('running', 'running'), ('unknown', 'unknown')]:
+        if row.get(field):
+            return text[label]
+    if row.get('error'):
+        return text['check_failed'].format(error=row['error'])
+    if not row['scanned']:
+        return text['never_scanned'].split(' · ')[0]
+    return text['count'].format(count=row['new'])
+
+
+def counted(rows):
+    return [r for r in rows if not (r.get('unknown') or r.get('signed_out') or r.get('reauth') or r.get('running'))]
 
 
 def login_item_available():
@@ -134,7 +152,7 @@ def launched_at_login():
         return False
 
 
-def install(window, language, settings, check_all, on_scan_request):
+def install(window, language, settings, check_all, on_scan_request, summary):
     """Menü çubuğu simgesini kurar; pencere kapatılınca (ayar açıksa) uygulamayı arka planda tutar.
 
     check_all(): bütün hesapların `_check_account` sonuçları. on_scan_request(): pencereyi açıp taramayı başlatır.
@@ -244,20 +262,38 @@ def install(window, language, settings, check_all, on_scan_request):
         menu.addItem_(entry)
         return entry
 
+    def sync_summary():
+        rows = summary()
+        if rows == state['results']:
+            return
+        state['results'] = rows
+        valid = counted(rows)
+        badge = status_line(valid, language)[1]
+        if any(r['scanned'] and not r['error'] for r in valid):
+            badge = str(summarize(valid)[0])
+        elif any(r.get('reauth') for r in rows):
+            badge = '!'
+        item.button().setTitle_(badge)
+
     def refresh_menu():
+        sync_summary()
         menu.removeAllItems()
         menu.setAutoenablesItems_(False)
         add(text['open'], 'openWindow:')
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
-        results = state['results']
-        if results is None:
-            add(text['checking'] if state['checked_at'] == 'running' else text['check'], 'check:')
-        else:
-            line, _ = status_line(results, language)
-            new, never, _ = summarize(results)
+        rows = state['results']
+        valid = counted(rows)
+        if valid:
+            line, _ = status_line(valid, language)
+            new, never, _ = summarize(valid)
             add(line, 'scan:' if (new or never) else None)
-            add(text['last_check'].format(time=time.strftime('%H:%M', time.localtime(state['checked_at']))))
-            add(text['check'], 'check:')
+        for row in rows:
+            add(f"{row['account']}  ·  {account_line(row, language)}")
+        checked = max((r.get('checked_at', 0) for r in rows), default=0)
+        if checked:
+            add(text['last_check'].format(time=time.strftime('%H:%M', time.localtime(checked))))
+        busy = state['checked_at'] == 'running'
+        add(text['checking'] if busy else text['check'], 'check:', enabled=not busy)
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(text['background'], 'toggleBackground:', checked=settings.run_in_background)
         login, available = login_item_status(), login_item_available()
@@ -268,31 +304,32 @@ def install(window, language, settings, check_all, on_scan_request):
         menu.addItem_(AppKit.NSMenuItem.separatorItem())
         add(text['quit'], 'quit:')
 
-    def show_result(results):
-        state['results'], state['checked_at'] = results, time.time()
-        item.button().setTitle_(status_line(results, language)[1])
+    def show_result():
+        state['checked_at'] = time.time()
         refresh_menu()
 
     def run_check():
         if state['checked_at'] == 'running':
             return
-        state['results'], state['checked_at'] = None, 'running'
+        state['checked_at'] = 'running'
         refresh_menu()
 
         def work():
             try:
-                results = check_all()
-            except Exception as e:  # noqa: BLE001 — menüde gösterilir
-                results = [{'account': '', 'new': 0, 'scanned': True, 'running': False, 'error': str(e)}]
-            AppHelper.callAfter(show_result, results)
+                check_all()
+            finally:
+                AppHelper.callAfter(show_result)
 
         threading.Thread(target=work, daemon=True).start()
 
     def periodic():
+        last = time.monotonic()
         while True:
+            time.sleep(3)
+            AppHelper.callAfter(sync_summary)
             minutes = settings.background_check_minutes
-            time.sleep(max(1, minutes or 5) * 60)
-            if minutes:
+            if minutes and time.monotonic() - last >= minutes * 60:
+                last = time.monotonic()
                 AppHelper.callAfter(run_check)
 
     threading.Thread(target=periodic, daemon=True).start()

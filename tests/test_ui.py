@@ -533,3 +533,17 @@ def test_language_picker_switches_the_whole_page_and_is_remembered(ui_page, serv
     assert 'Subscriptions' in page.locator('h1').inner_text()
     page.select_option('#languageSelect', 'tr')
     page.wait_for_selector('h1:has-text("Abonelikler")')
+
+
+def test_summary_attachments_and_combined_view(ui_browser, server_url, demo_mode, monkeypatch):
+    monkeypatch.setattr(web.settings, 'count_attachments', True)
+    context, page = _open(ui_browser, server_url)
+    try:
+        page.wait_for_selector('#mailSummary >> text=0 yeni mail', timeout=6000)
+        assert page.locator('.sender-row .badge', has_text='ekli mail').count() > 0
+        page.click('#combinedLink')
+        page.wait_for_selector('table tbody tr')
+        assert all(name in page.locator('thead').inner_text() for name in accounts.list_accounts())
+        assert page.locator('#deleteBtn').count() == 0
+    finally:
+        context.close()

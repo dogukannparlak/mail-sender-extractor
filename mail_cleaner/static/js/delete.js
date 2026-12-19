@@ -34,7 +34,7 @@ async function deleteSenders(picked) {
 
     $('deleteBtn').textContent = t('delete.moving');
     notify(t('delete.moving_notice'));
-    const result = await api('/api/delete', { senders, scope: state.scope });
+    const result = await pollMutation(await api('/api/delete', { senders, scope: state.scope, background: true }));
 
     const removed = new Set(result.details.map(d => d.sender));
     const remaining = state.data.gonderenler.filter(g => !removed.has(g.gonderen));
@@ -73,7 +73,7 @@ async function undoLastDelete() {
   setBusy(true);
   notify(t('undo.running'));
   try {
-    const result = await api('/api/undo', {});
+    const result = await pollMutation(await api('/api/undo', { background: true }));
     await load();
     notify(t('undo.done', { mails: tn('unit.mail', result.restored) }) +
       (result.missing ? ' ' + t('undo.missing', { mails: tn('unit.mail', result.missing) }) : ''),
@@ -86,3 +86,43 @@ async function undoLastDelete() {
   }
 }
 
+
+async function pollMutation(job) {
+  const label = job.kind === 'undo' ? t('undo.running') : t('delete.moving_notice');
+  const bar = el('progress', { 'aria-label': label });
+  const text = el('span', { class: 'notice-text' }, label);
+  $('notice').replaceChildren(text, bar);
+  $('notice').scrollIntoView({ block: 'nearest' });
+  const id = job.id;
+  while (job.running) {
+    if (job.total) {
+      bar.max = job.total;
+      bar.value = job.processed;
+      text.textContent = label + ' ' + job.processed + ' / ' + job.total;
+    }
+    await new Promise(resolve => setTimeout(resolve, 350));
+    job = await api('/api/mutation/status');
+    if (job.id !== id) throw new Error(t('job.lost'));
+  }
+  if (job.error) throw new Error(job.error);
+  return job.result;
+}
+
+async function resumeMutation() {
+  const account = state.account;
+  const job = await api('/api/mutation/status');
+  if (!job.running || state.account !== account || state.busy) return false;
+  setBusy(true);
+  try {
+    const result = await pollMutation(job);
+    notify(job.kind === 'undo' ? t('undo.done', { mails: tn('unit.mail', result.restored) }) :
+      t('delete.done', { account, mails: tn('unit.mail', result.total_deleted) }));
+  } catch (err) {
+    notifyError(job.kind === 'undo' ? t('undo.failed') : t('delete.failed'), err);
+  } finally {
+    setBusy(false);
+    await load();
+    await refreshUndo();
+  }
+  return true;
+}

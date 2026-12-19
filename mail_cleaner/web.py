@@ -3,6 +3,7 @@ import os
 import re
 import threading
 import time
+import uuid
 from functools import wraps
 from urllib.parse import urlparse
 
@@ -125,8 +126,11 @@ def handle_errors(f):
         except FileNotFoundError as e:
             return jsonify({'error': str(e)}), 500
         except HttpError as e:
+            if e.status_code == 401:
+                _mark_login_required()
             return jsonify({'error': _http_error_message(e)}), 502
         except RefreshError:
+            _mark_login_required()
             return jsonify({'error': login_expired_message()}), 401
         except Exception:
             app.logger.exception('Unexpected error')
@@ -143,6 +147,14 @@ def _current_paths(body=None):
     """İstekteki hesap: GET'te ?account=, POST'ta gövdedeki account alanı."""
     body = body if body is not None else _json_body()
     return accounts.resolve(request.args.get('account') or body.get('account'))
+
+
+def _mark_login_required():
+    try:
+        paths = _current_paths()
+    except ValueError:
+        return
+    state.record_check(paths.account, reauth=True)
 
 
 def _validated_senders(body):
@@ -222,6 +234,7 @@ def _sign_in(client_config, expected):
             _signin['url'] = url
     try:
         account = accounts.add_account(client_config, expected, on_url)
+        state.forget_check(account)
         activity.record(accounts.AccountPaths(account), 'hesap_eklendi')
         with _signin_lock:
             _signin.update(state='done', account=account)
@@ -272,6 +285,7 @@ def api_accounts_remove():
     paths = _current_paths()
     with state.mutation(paths.account):
         accounts.remove_token(paths)
+        state.forget_check(paths.account)
     activity.record(paths, 'hesap_cikarildi')
     mailbox.clear_verify_cache(paths.account)
     return jsonify({'removed': paths.account, 'accounts': accounts.list_accounts()})
@@ -327,11 +341,13 @@ def _scan(service, paths, full):
             if state.cancel_requested(account):
                 raise ScanCancelled
 
-        senders = extract_senders(service, progress=progress, id_index=scan_ids, cache=cache)
+        options = {'attachments': True} if settings.count_attachments else {}
+        senders = extract_senders(service, progress=progress, id_index=scan_ids, cache=cache, **options)
         accounts.save_senders(paths, senders)
         write_json(paths.scan_ids, scan_ids)
         write_json(paths.scan_cache, cache, compact=True)
         mailbox.clear_verify_cache(account)
+        state.record_check(account, new=0)
         state.update_scan(account, error=None)
         try:
             subscriptions.after_scan(paths, cache)
@@ -348,9 +364,12 @@ def _scan(service, paths, full):
         state.update_scan(account, cancelled=True)
         activity.record(paths, 'tarama', tam=full, iptal=True)
     except HttpError as e:
+        if e.status_code == 401:
+            state.record_check(account, reauth=True)
         state.update_scan(account, error=_http_error_message(e))
         activity.record(paths, 'tarama', tam=full, hata=_http_error_message(e))
     except RefreshError:
+        state.record_check(account, reauth=True)
         state.update_scan(account, error=login_expired_message())
         activity.record(paths, 'tarama', tam=full, hata=login_expired_message())
     except Exception:
@@ -368,6 +387,10 @@ def _start_scan(paths, full):
         return error, scan
     try:
         service = accounts.get_service(paths.account)  # giriş/kimlik hataları isteğin kendisinde dönsün
+    except RefreshError:
+        state.record_check(paths.account, reauth=True)
+        state.update_scan(paths.account, running=False)
+        raise
     except Exception:
         state.update_scan(paths.account, running=False)
         raise
@@ -403,6 +426,39 @@ def api_scan_all():
     return jsonify({'accounts': results}), 202
 
 
+def mail_summary():
+    rows = []
+    for name in accounts.list_accounts():
+        row = state.check_snapshot(name)
+        row['running'] = state.snapshot(name)['running']
+        rows.append(row)
+    for name in accounts.signed_out():
+        rows.append({'account': name, 'signed_out': True})
+    return rows
+
+
+@app.get('/api/mail-summary')
+def api_mail_summary():
+    return jsonify(accounts=mail_summary())
+
+
+@app.get('/combined')
+def combined():
+    names = accounts.list_accounts()
+    rows = {}
+    unscanned = []
+    for name in names:
+        paths = accounts.AccountPaths(name)
+        if not os.path.exists(paths.csv):
+            unscanned.append(name)
+        for address, info in accounts.load_saved_senders(paths).items():
+            row = rows.setdefault(address.lower(), {'address': address, 'total': 0, 'counts': {}})
+            row['total'] += info['mail_sayisi']
+            row['counts'][name] = row['counts'].get(name, 0) + info['mail_sayisi']
+    return render_template('combined.html', names=names, unscanned=unscanned,
+                           rows=sorted(rows.values(), key=lambda row: -row['total']))
+
+
 @app.route('/api/scan/cancel', methods=['POST'])
 @handle_errors
 def api_scan_cancel():
@@ -428,9 +484,9 @@ def _check_account(name, lang):
                 return {**result, 'scanned': False, 'new': len(ids)}
             return {**result, 'new': len(ids - set(cache)), 'gone': len(set(cache) - ids)}
         except HttpError as e:
-            return {**result, 'error': _http_error_message(e)}
+            return {**result, 'error': _http_error_message(e), 'reauth': e.status_code == 401}
         except RefreshError:
-            return {**result, 'error': login_expired_message()}
+            return {**result, 'error': login_expired_message(), 'reauth': True}
         except Exception as e:
             app.logger.exception('Check failed')
             return {**result, 'error': str(e) or type(e).__name__}
@@ -440,11 +496,19 @@ def _check_account(name, lang):
 @handle_errors
 def api_scan_check():
     """Bütün hesaplarda "yeni bir şey var mı?" kontrolü: taramadan çok daha hafif, hesaplar aynı anda kontrol edilir."""
+    return jsonify({'accounts': check_all(current_language())})
+
+
+def check_all(lang):
     from concurrent.futures import ThreadPoolExecutor
-    names, lang = accounts.list_accounts(), current_language()
+    names = accounts.list_accounts()
+    started = time.time()
     with ThreadPoolExecutor(max_workers=max(1, len(names))) as pool:
         results = list(pool.map(lambda n: _check_account(n, lang), names))
-    return jsonify({'accounts': results})
+    for result in results:
+        if not result['running']:
+            state.record_check(**result, started=started)
+    return results
 
 
 @app.route('/api/scan/status/all')
@@ -571,21 +635,73 @@ def api_count():
     return jsonify(mailbox.count(paths, senders, emails, _validated_scope(body)))
 
 
+def _mutation_response(paths, kind, operation):
+    account = paths.account
+    if _json_body().get('background') is not True:
+        with state.mutation(account):
+            return jsonify(operation(None))
+
+    lang = current_language()
+    job = dict(id=uuid.uuid4().hex, kind=kind, running=True, processed=0, total=0)
+    state.reserve_mutation(account)
+    with state.lock:
+        state.jobs[account] = dict(job)
+
+    def progress(done, total):
+        state.update_job(account, processed=done, total=total)
+
+    def work():
+        with use_language(lang):
+            result, error = None, None
+            try:
+                result = operation(progress)
+            except RefreshError:
+                state.record_check(account, reauth=True)
+                error = login_expired_message()
+            except HttpError as exc:
+                if exc.status_code == 401:
+                    state.record_check(account, reauth=True)
+                error = _http_error_message(exc)
+            except ValueError as exc:
+                error = str(exc)
+            except Exception:
+                app.logger.exception('Mailbox job failed')
+                error = t('err.unexpected')
+            finally:
+                state.update_job(account, running=False, result=result, error=error)
+
+    try:
+        threading.Thread(target=work, daemon=False).start()
+    except Exception:
+        state.update_job(account, running=False, error=t('err.unexpected'))
+        raise
+    return jsonify(job), 202
+
+
+@app.get('/api/mutation/status')
+@handle_errors
+def mutation_status():
+    return jsonify(state.job_snapshot(_current_paths().account))
+
+
 @app.route('/api/delete', methods=['POST'])
 @handle_errors
 def api_delete():
     body, paths, senders, emails = _senders_request()
     scope = _validated_scope(body)
     protected.reject_protected(paths, emails)
-    with state.mutation(paths.account):
+
+    def operation(progress):
         try:
-            result = mailbox.delete_senders(paths, senders, emails, scope)
+            result = mailbox.delete_senders(paths, senders, emails, scope, progress)
         except Exception as e:
             activity.record(paths, 'silme', kapsam=scope, gonderenler=emails, hata=str(e) or type(e).__name__)
             raise
         activity.record(paths, 'silme', kapsam=scope, toplam=result['total_deleted'],
                         gonderenler={d['email']: d['deleted'] for d in result['details']})
-        return jsonify(result)
+        return result
+
+    return _mutation_response(paths, 'delete', operation)
 
 
 @app.route('/api/undo')
@@ -598,11 +714,14 @@ def api_undo_info():
 @handle_errors
 def api_undo():
     paths = _current_paths()
-    with state.mutation(paths.account):
-        result = mailbox.undo_last(paths)
+
+    def operation(progress):
+        result = mailbox.undo_last(paths, progress)
         activity.record(paths, 'geri_alma', geri_alinan=result['restored'], bulunamayan=result['missing'],
                         gonderenler=result['senders'])
-        return jsonify(result)
+        return result
+
+    return _mutation_response(paths, 'undo', operation)
 
 
 @app.route('/api/preview', methods=['POST'])

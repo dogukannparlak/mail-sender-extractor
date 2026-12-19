@@ -24,7 +24,7 @@ _auth_lock = threading.Lock()
 
 
 def get_service(token_path=None):
-    """token_path'teki hesap için Gmail servisi; token yoksa ya da geçersizse giriş penceresi açar."""
+    """token_path'teki hesap için Gmail servisi; yalnız ilk bağlantıda giriş penceresi açar."""
     with _auth_lock:
         return build('gmail', 'v1', credentials=_load_credentials(token_path or TOKEN_PATH))
 
@@ -131,8 +131,8 @@ def _load_credentials(token_path):
                 # Yenileme anahtarı geçersiz (süresi doldu ya da izin geri alındı): yeniden giriş gerekir.
                 creds = None
         if not refreshed:
-            if had_token and not os.path.exists(CREDENTIALS_PATH):
-                # Ortak istemci yok: arka plan işlemi giriş penceresi açamaz; arayüz "Yeniden giriş yap" önerir.
+            if had_token:
+                # Arka plan işlemi giriş penceresi açamaz; arayüz "Yeniden giriş yap" önerir.
                 raise RefreshError('login required')
             creds = _sign_in()
         _save_token(creds, token_path)

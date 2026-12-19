@@ -115,6 +115,7 @@ class Settings:
         self.demo = _bool('DEMO', get('DEMO', '0'))
         self.flask_debug = _bool('FLASK_DEBUG', get('FLASK_DEBUG', '0'))
         self.compact_files = _bool('COMPACT_FILES', get('COMPACT_FILES', '0'))
+        self.count_attachments = _bool('COUNT_ATTACHMENTS', get('COUNT_ATTACHMENTS', '0'))
         self.check_on_open = _bool('CHECK_ON_OPEN', get('CHECK_ON_OPEN', '0'))
         # Masaüstü uygulaması: pencere kapanınca menü çubuğunda çalışmaya devam et; arka plan kontrol aralığı (0 = kapalı).
         self.run_in_background = _bool('RUN_IN_BACKGROUND', get('RUN_IN_BACKGROUND', '1'))

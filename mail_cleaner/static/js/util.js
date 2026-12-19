@@ -50,6 +50,7 @@ async function api(url, payload) {
   }
   let body = null;
   try { body = await res.json(); } catch (err) { /* JSON değil */ }
+  if (res.status === 401) refreshSummary();
   if (!res.ok) throw new ApiError(body?.error || t('api.server_error', { status: res.status }), res.status, body);
   return body;
 }

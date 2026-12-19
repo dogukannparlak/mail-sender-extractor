@@ -95,3 +95,8 @@ async function scanFromMenuBar() {
 
 loadAccounts().then(async () => { if (!await scanFromMenuBar()) await checkOnOpen(); })
   .catch(err => notifyError(t('account.load_failed'), err));
+
+const header = document.querySelector('header');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--notice-top', (header.offsetHeight + 8) + 'px');
+}).observe(header);

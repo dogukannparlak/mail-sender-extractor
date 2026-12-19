@@ -71,14 +71,17 @@ class SenderTally:
 SCAN_QUERY = '-in:trash -in:sent -in:drafts'
 
 
-def list_scan_ids(service):
+def list_scan_ids(service, label=None, query=SCAN_QUERY, checkpoint=None):
+    filters = {'labelIds': [label]} if label else {}
     ids = []
     next_page_token = None
     while True:
         results = gmail_execute(service.users().messages().list(
-            userId='me', q=SCAN_QUERY, includeSpamTrash=True, maxResults=500,
+            userId='me', q=query, **filters, includeSpamTrash=True, maxResults=500,
             pageToken=next_page_token
         ), 'list', service)
+        if checkpoint:
+            checkpoint()
         ids.extend(m['id'] for m in results.get('messages', []))
         next_page_token = results.get('nextPageToken')
         if not next_page_token:
@@ -87,7 +90,7 @@ def list_scan_ids(service):
 
 
 
-def extract_senders(service, progress=lambda processed, total: None, sleep=time.sleep, id_index=None, cache=None):
+def extract_senders(service, progress=lambda processed, total: None, sleep=time.sleep, id_index=None, cache=None, attachments=False):
     """Gelen kutusu, spam ve arşivi tarar; {adres: {'ad', 'mail_sayisi', 'kategori', 'abonelik'}} döner.
 
     id_index verilirse {adres: [mail id]} ile doldurulur; silme sırasında bu mailler için
@@ -95,8 +98,7 @@ def extract_senders(service, progress=lambda processed, total: None, sleep=time.
 
     cache verilirse {mail id: [adres, ad, kategori, abonelik, tarih_ms, List-Unsubscribe] ya da None (From yok)} tutar: bir mailin
     başlıkları değişmez, o yüzden önceki taramalarda okunanlar yeniden çekilmez, yalnız yeni mailler
-    okunur. Taranan yerlerden çıkanlar (ör. çöpe gidenler) cache'ten silinir. Kategori etiketi sonradan değişirse (ör. mail
-    başka sekmeye taşınırsa) cache temizlenip tam tarama yapılana kadar eski kalır.
+    okunur. Taranan yerlerden çıkanlar (ör. çöpe gidenler) cache'ten silinir. Değişebilen kategoriler yalnız etiketlerin id listelerinden güncellenir.
     """
     ids = list_scan_ids(service)
     total = len(ids)
@@ -107,7 +109,22 @@ def extract_senders(service, progress=lambda processed, total: None, sleep=time.
         del cache[stale]
     new_ids = [i for i in ids if i not in cache]
     processed = total - len(new_ids)
-    progress(processed, total)
+    def checkpoint():
+        progress(processed, total)
+
+    checkpoint()
+    if processed:
+        labels = {}
+        for label in ('CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS', 'CATEGORY_UPDATES', 'SPAM'):
+            for mid in list_scan_ids(service, label=label, checkpoint=checkpoint):
+                if mid in cache:
+                    labels.setdefault(mid, []).append(label)
+        for mid, entry in cache.items():
+            if entry:
+                entry[2] = message_category(labels.get(mid), entry[3])
+
+    if attachments:
+        attached = set(list_scan_ids(service, query=SCAN_QUERY + ' has:attachment', checkpoint=checkpoint))
 
     for msg_id, msg_data in fetch_metadata(service, new_ids, ['From', 'List-Unsubscribe'], sleep):
         processed += 1
@@ -133,7 +150,12 @@ def extract_senders(service, progress=lambda processed, total: None, sleep=time.
             tally.add_counted(key, name, 1, category=category, has_unsubscribe=has_unsubscribe)
             if id_index is not None:
                 id_index.setdefault(key, []).append(msg_id)
-    return tally.result()
+    result = tally.result()
+    if attachments:
+        counts = Counter(cache[mid][0] for mid in attached if cache.get(mid))
+        for address, info in result.items():
+            info['ekli'] = counts[address]
+    return result
 
 
 def print_progress(processed, total, bar_length=30):
@@ -163,11 +185,12 @@ def save_to_csv(senders, filename='senders.csv'):
     tmp = filename + '.tmp'
     with open(tmp, 'w', newline='', encoding='utf-8') as f:
         writer = csv.writer(f)
-        writer.writerow(CSV_HEADER)
+        attachments = any('ekli' in info for info in senders.values())
+        writer.writerow(CSV_HEADER + (['attachments'] if attachments else []))
         for address, info in sorted(senders.items(), key=lambda kv: -kv[1]['mail_sayisi']):
             abonelik = {True: '1', False: '0'}.get(info.get('abonelik'), '')
             writer.writerow([_csv_safe(address), _csv_safe(info['ad']), info['mail_sayisi'],
-                             info.get('kategori', ''), abonelik])
+                             info.get('kategori', ''), abonelik] + ([info.get('ekli', '')] if attachments else []))
     os.replace(tmp, filename)
     print(t('cli.csv_written', count=len(senders), file=filename))
 
@@ -175,6 +198,7 @@ def save_to_csv(senders, filename='senders.csv'):
 def load_csv(filename):
     """save_to_csv'nin yazdığı dosyayı okur; eski (ham From başlığı, sayı) biçimini adrese göre birleştirir."""
     tally = SenderTally()
+    attachments = Counter()
     with open(filename, encoding='utf-8') as f:
         reader = csv.reader(f)
         header = next(reader, None)
@@ -188,4 +212,9 @@ def load_csv(filename):
                 category = row[3] if len(row) > 3 and row[3] in CATEGORIES else None
                 has_unsubscribe = {'1': True, '0': False}.get(row[4]) if len(row) > 4 else None
                 tally.add_counted(_csv_unsafe(row[0]), _csv_unsafe(row[1]), int(row[2]), category, has_unsubscribe)
-    return tally.result()
+                if header[5:6] == ['attachments'] and len(row) > 5 and row[5].isdigit():
+                    attachments[_csv_unsafe(row[0])] += int(row[5])
+    result = tally.result()
+    for address, count in attachments.items():
+        result[address]['ekli'] = count
+    return result

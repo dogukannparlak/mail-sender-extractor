@@ -48,14 +48,14 @@ def build_menu(window, language):
         return lambda: window.evaluate_js(js)
 
     return [
-        Menu(m['file'], [MenuAction(m['settings'], go('/settings')), MenuSeparator(),
-                         MenuAction(m['csv'], post('/api/export/csv')), MenuAction(m['backup'], post('/api/data/backup')),
-                         MenuAction(m['data'], post('/api/data/open')), MenuSeparator(),
+        Menu('__app__', [MenuAction(m['settings'], go('/settings')), MenuAction(m['data'], post('/api/data/open')),
+                         MenuAction(m['config'], go('/help/configuration'))]),
+        Menu(m['file'], [MenuAction(m['csv'], post('/api/export/csv')), MenuAction(m['backup'], post('/api/data/backup')),
+                         MenuSeparator(),
                          MenuAction(m['browser'], lambda: window.evaluate_js('openInBrowser()'))]),
         Menu(m['go'], [MenuAction(m['home'], go('/')), MenuAction(m['subs'], go('/subscriptions')),
                        MenuAction(m['notif'], go('/notifications')), MenuAction(m['log'], go('/activity-log'))]),
-        Menu(m['help'], [MenuAction(m['setup'], go('/help/setup')), MenuAction(m['features'], go('/help/features')),
-                         MenuAction(m['config'], go('/help/configuration'))]),
+        Menu(m['help'], [MenuAction(m['setup'], go('/help/setup')), MenuAction(m['features'], go('/help/features'))]),
     ]
 
 
@@ -93,15 +93,15 @@ def main():
 def _start_menubar(window, url, language, settings):
     """webview.start'ın arka plan iş parçacığında çağrılır; menü çubuğu ana iş parçacığında kurulur."""
     from PyObjCTools import AppHelper
-    from . import accounts, menubar, web
+    from . import menubar, web
 
     def check_all():
-        return [web._check_account(name, language) for name in accounts.list_accounts()]
+        return web.check_all(language)
 
     def scan_all():
         window.load_url(url + '?scan=all')  # ana sayfa açılınca bütün hesapları tarar (main.js)
 
-    AppHelper.callAfter(menubar.install, window, language, settings, check_all, scan_all)
+    AppHelper.callAfter(menubar.install, window, language, settings, check_all, scan_all, web.mail_summary)
 
 
 if __name__ == '__main__':

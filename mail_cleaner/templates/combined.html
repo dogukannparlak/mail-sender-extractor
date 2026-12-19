@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('summary.all') }} · {{ t('app.name') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+{% endblock %}
+{% block body %}
+<main>
+  {% set account_list = [] %}{% include '_nav.html' %}
+  <h1>{{ t('summary.all') }}</h1>
+  <p class="hint">{{ t('summary.readonly') }}</p>
+  {% if unscanned %}<p>{{ t('summary.never') }} · {{ unscanned | join(', ') }}</p>{% endif %}
+  {% if rows %}
+  <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>{{ t('summary.sender') }}</th><th>{{ t('summary.total') }}</th>
+        {% for name in names %}<th>{{ name }}</th>{% endfor %}
+      </tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr><th scope="row">{{ row.address }}</th><td><strong>{{ row.total }}</strong></td>
+          {% for name in names %}<td>{{ '—' if name in unscanned else row.counts.get(name, 0) }}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p>{{ t('list.empty') }}</p>{% endif %}
+</main>
+{% endblock %}

@@ -76,7 +76,7 @@
 
   /* Bildirim alanı: işlem sonucu, ilerleme ve hatalar burada; sabit çubuğun arkasında kalmaz. */
   #notice {
-    position: sticky; top: 76px; z-index: 5;
+    position: sticky; top: var(--notice-top, 76px); z-index: 5;
     margin-bottom: 16px; padding: 12px 16px;
     background: var(--card); border: 1px solid var(--border); border-radius: 10px;
     font-size: 14px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
@@ -235,3 +235,11 @@
   html[data-app="1"] a, html[data-app="1"] button, html[data-app="1"] select { cursor: pointer; }
   .link-btn { display: inline-flex; align-items: center; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
   .danger-btn { color: var(--err); border-color: var(--err); }
+
+#mailSummary:not([hidden]) {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 14px; margin-bottom: 10px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 13px; overflow-wrap: anywhere; color: var(--muted);
+}
+#mailSummary strong { color: var(--text); }
+#mailSummary .session-error { color: var(--accent-text); font-weight: 600; }

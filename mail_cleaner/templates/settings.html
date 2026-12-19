@@ -23,6 +23,10 @@
       </select></label>
     <label>{{ t('settings.quota') }}
       <input type="number" name="GMAIL_QUOTA_PER_MINUTE" min="0" value="{{ values.GMAIL_QUOTA_PER_MINUTE }}"></label>
+    <p class="hint">{{ t('settings.quota_hint') }}</p>
+    <h3>{{ t('settings.scanning') }}</h3>
+    <label class="check"><input type="checkbox" name="COUNT_ATTACHMENTS" value="1"{% if values.COUNT_ATTACHMENTS == '1' %} checked{% endif %}> {{ t('settings.attachments') }}</label>
+    <p class="hint">{{ t('settings.attachments_hint') }}</p>
     <label class="check"><input type="checkbox" name="CHECK_ON_OPEN" value="1"{% if values.CHECK_ON_OPEN == '1' %} checked{% endif %}> {{ t('settings.check_on_open') }}</label>
     <p class="hint">{{ t('settings.check_on_open_hint') }}</p>
     {% if in_app %}
@@ -33,6 +37,7 @@
         {% set minutes = values.BACKGROUND_CHECK_MINUTES | int %}
         {% for m in ([0, 15, 30, 60, 180, 720] + ([] if minutes in (0, 15, 30, 60, 180, 720) else [minutes])) | sort %}<option value="{{ m }}"{% if values.BACKGROUND_CHECK_MINUTES == m | string %} selected{% endif %}>{{ t('settings.background_off') if m == 0 else tn('settings.every_minutes', m) }}</option>{% endfor %}
       </select></label>
+    <p class="hint">{{ t('settings.counter_hint') }}</p>
     <label class="check"><input type="checkbox" id="loginItem" disabled> {{ t('settings.login_item') }}</label>
     <p class="hint" id="loginItemNote" hidden></p>
     {% else %}

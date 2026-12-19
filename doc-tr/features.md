@@ -3,8 +3,10 @@
 - **Arka planda tarama ve ilerleme çubuğu:** gelen kutusunu, spam'i ve arşivi tarar (Çöp, Gönderilenler ve Taslaklar atlanır). Mail
   bilgileri Gmail batch istekleriyle alınır; sayfada ilerleme ve kalan süre görünür. Gmail kullanıcı başına dakikada yaklaşık 300 mail
   okumaya izin veriyor; uygulama hız sınırına çarpmak yerine bu kotaya göre ilerler (10.000 mail ilk seferde ≈ 35 dakika). Okunan
-  başlıklar hesap başına saklanır; bu yüzden **sonraki taramalar yalnız yeni mailleri okur** ve saniyeler sürer. **Tam tara** önbelleği
-  yok sayıp her şeyi yeniden okur (kategori değişikliklerini de yakalar).
+  başlıklar hesap başına saklanır; bu yüzden **sonraki taramalar yalnız yeni mailleri okur**. Hızlı tarama sekme ve spam değişikliklerini etiketlerin kimlik listelerinden alır. **Tam tara** tüm başlıkları yeniden okur.
+- **Yeni mail** sayacı, kontrol sırasında son taramanın önbelleğinde bulunmayan iletileri toplar. Menü çubuğunda hesap durumları, ana sayfada oturum uyarıları görünür. macOS uygulama menüsünden ayarlara, veri klasörüne ve yapılandırma rehberine ulaşılır.
+- **Tüm hesaplar** sayfası aynı adresin kayıtlı sayılarını yan yana gösterir. Çöpe taşıma ve geri alma tek hesapta arka planda çalışır. İlerleme çubuğu taşırken gönderenleri, geri alırken iletileri sayar.
+- **Ekli mail sayısı** ayarlardan açılır. Birden fazla eki olan mail bir kez sayılır.
 - **Bütün hesapları aynı anda tara:** Gmail kotayı hesap başına sayar; **Tüm hesapları tara** her hesabı paralel çalıştırır, her biri
   için ayrı ilerleme çubuğu gösterir. Dört hesap, toplamı kadar değil en yavaş hesap kadar sürer.
 - **Gönderen başına tek satır:** sayım gerçek adrese göre yapılır; aynı adres farklı adlarla gelse de tek satırdır. **Alan adı

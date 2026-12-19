@@ -4,6 +4,7 @@ Tarama binlerce mailde dakikalar sürer; arka planda çalışır, arayüz durumu
 Tarama ile taşıma/geri alma aynı hesapta aynı anda çalışmaz (tarama sonucu silineni geri yazardı).
 """
 import threading
+import time
 from contextlib import contextmanager
 from .i18n import t
 
@@ -61,16 +62,56 @@ def cancel_requested(account):
         return scan_state(account)['cancel']
 
 
-@contextmanager
-def mutation(account):
+def reserve_mutation(account):
     with lock:
         if scan_state(account)['running']:
             raise Busy(t('err.scan_blocks_mutation'))
         if mutations.get(account):  # iki sekme ya da çift tıklama: ikinci işlem birincinin geri alma kaydını ezerdi
             raise Busy(t('err.mutation_running'))
         mutations[account] = 1
+
+
+@contextmanager
+def mutation(account):
+    reserve_mutation(account)
     try:
         yield
     finally:
         with lock:
             mutations[account] = 0
+
+
+jobs = {}
+
+
+def job_snapshot(account):
+    with lock:
+        return dict(jobs.get(account, {'running': False}))
+
+
+def update_job(account, **changes):
+    with lock:
+        jobs[account].update(changes)
+        if changes.get('running') is False:
+            mutations[account] = 0
+
+
+checks = {}
+
+
+def record_check(account, started=None, **values):
+    with lock:
+        if started and (scan_state(account)['running'] or checks.get(account, {}).get('checked_at', 0) > started):
+            return
+        checks[account] = {'account': account, 'new': 0, 'scanned': True, 'error': None,
+                           'checked_at': time.time(), **values}
+
+
+def forget_check(account):
+    with lock:
+        checks.pop(account, None)
+
+
+def check_snapshot(account):
+    with lock:
+        return dict(checks.get(account, {'account': account, 'unknown': True}))
