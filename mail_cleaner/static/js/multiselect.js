@@ -10,6 +10,7 @@ function setupMultiSelect(root) {
       : t('filter.n_selected', { count: picked.length });
   };
   root.values = () => boxes.filter(b => b.checked).map(b => b.value);
+  root.restore = values => { boxes.forEach(b => { b.checked = values.includes(b.value); }); update(); };
   root.clear = () => { boxes.forEach(b => { b.checked = false; }); update(); };
   boxes.forEach(b => b.addEventListener('change', () => { update(); root.dispatchEvent(new Event('change')); }));
   document.addEventListener('click', e => { if (!root.contains(e.target)) root.open = false; });

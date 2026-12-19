@@ -2,11 +2,9 @@
 
 *Other languages: [🇬🇧 English](../doc/README.md)* · [Proje README'si (İngilizce)](../README.md)
 
-Gmail'ini (gelen kutusu, spam ve arşiv) tarayan, mailleri gönderene göre gruplayan ve seçtiğin gönderenlerin maillerini toplu olarak
-çöpe taşımanı ya da abonelikten çıkmanı sağlayan yerel bir web uygulaması. Son silme geri alınabilir. Ayrıca bütün bültenleri çıkış
-linkleriyle listeler, abonelikten çıktığın bir gönderen mail atmaya devam ederse uyarır ve yaptığın işlemleri günlüğe yazar. Arayüz
-**English** ve **Türkçe** olarak kullanılabilir. Yalnız kendi bilgisayarında (`localhost`) çalışır; Gmail'in kendi API'si dışında
-hiçbir yere veri gitmez.
+Mail Sender Extractor, Gmail iletilerini gönderenlere göre gruplayan yerel bir uygulamadır. Son iletiler önizlenebilir, hesaplar karşılaştırılabilir ve seçilen iletiler arşivlenebilir, etiketlenebilir, okundu işaretlenebilir ya da çöpe taşınabilir. Her hesabın son beş posta işlemi en yeniden başlayarak geri alınabilir.
+
+Google, hesap girişi ve posta erişimini sağlar. Onaylı tek tıkla abonelikten çıkış ilgili sağlayıcıya, elle başlatılan sürüm kontrolü GitHub’a bağlanır.
 
 > 🤖 **Öneri:** Google Cloud kurulumunu bir yapay zeka ajanına (ör. Claude Code, Codex) yaptırabilirsin. Google girişini ve izin onaylarını kendin yap; `client_secret_….json` içeriğini sohbette paylaşma.
 

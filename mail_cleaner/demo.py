@@ -9,6 +9,10 @@ import random
 import re
 import tempfile
 import time
+from itertools import count
+
+from googleapiclient.errors import HttpError
+from httplib2 import Response
 
 from .demo_data import DATASETS
 from .i18n import t
@@ -36,7 +40,16 @@ class _Batch:
 
     def execute(self):
         for request, callback, request_id in self._requests:
-            callback(request_id, request.execute(), None)
+            try:
+                result = request.execute()
+            except HttpError as exc:
+                callback(request_id, None, exc)
+            else:
+                callback(request_id, result, None)
+
+
+def _not_found():
+    return HttpError(Response({'status': '404'}), b'{"error":{"message":"Not found"}}')
 
 
 class DemoMailbox:
@@ -47,9 +60,13 @@ class DemoMailbox:
         rng = random.Random(seed)
         now_ms = int(time.time() * 1000)
         self.store = {}
+        self.user_labels = {}
+        self.mail_filters = {}
+        self._next_label = count(1)
+        self._next_filter = count(1)
         n = 0
-        for name, address, count, tab, unsubscribe, one_click in senders:
-            for _ in range(count):
+        for name, address, mail_count, tab, unsubscribe, one_click in senders:
+            for _ in range(mail_count):
                 n += 1
                 labels = {tab}
                 if rng.random() < 0.85:
@@ -71,6 +88,7 @@ class DemoMailbox:
                     'headers': headers,
                     'date': now_ms - rng.randint(0, 400) * 86_400_000,
                     'snippet': dataset['snippet'],
+                    'sizeEstimate': (100_000 + n * 65537) if n % 7 == 0 else (2300 + n * 97 % 70_000),
                 }
 
     # --- googleapiclient yüzeyi ---
@@ -87,10 +105,47 @@ class DemoMailbox:
                     {'INBOX', 'UNREAD'} <= m['labels'] and not m['labels'] & {'TRASH', 'SPAM'}
                     for m in mailbox.store.values())})
 
+            def list(self, userId):
+                return _Call(lambda: {'labels': list(mailbox.user_labels.values())})
+
+            def create(self, userId, body):
+                def run():
+                    label_id = f'Label_{next(mailbox._next_label)}'
+                    label = {'id': label_id, 'name': body['name'], 'type': 'user'}
+                    mailbox.user_labels[label_id] = label
+                    return label
+                return _Call(run)
+
         return Labels()
 
     def messages(self):
         return self
+
+    def settings(self):
+        return self
+
+    def filters(self):
+        mailbox = self
+
+        class Filters:
+            def list(self, userId):
+                return _Call(lambda: {'filter': list(mailbox.mail_filters.values())})
+
+            def create(self, userId, body):
+                def run():
+                    filter_id = f'filter_{next(mailbox._next_filter)}'
+                    mailbox.mail_filters[filter_id] = {'id': filter_id, **body}
+                    return mailbox.mail_filters[filter_id]
+                return _Call(run)
+
+            def delete(self, userId, id):
+                def run():
+                    if mailbox.mail_filters.pop(id, None) is None:
+                        raise _not_found()
+                    return {}
+                return _Call(run)
+
+        return Filters()
 
     def new_batch_http_request(self, callback=None):
         return _Batch(callback)
@@ -132,6 +187,8 @@ class DemoMailbox:
 
     def get(self, userId='me', id=None, format=None, metadataHeaders=None):
         def run():
+            if id not in self.store:
+                raise _not_found()
             msg = self.store[id]
             wanted = {h.lower() for h in (metadataHeaders or [])}
             return {
@@ -139,12 +196,15 @@ class DemoMailbox:
                 'labelIds': sorted(msg['labels']),
                 'internalDate': str(msg['date']),
                 'snippet': msg['snippet'],
+                'sizeEstimate': msg.get('sizeEstimate'),
                 'payload': {'headers': [h for h in msg['headers'] if h['name'].lower() in wanted]},
             }
         return _Call(run)
 
     def untrash(self, userId='me', id=None):
         def run():
+            if id not in self.store:
+                raise _not_found()
             self.store[id]['labels'].discard('TRASH')
             return {'id': id}
         return _Call(run)
@@ -152,15 +212,12 @@ class DemoMailbox:
     def batchModify(self, userId='me', body=None):
         def run():
             for i in body['ids']:
+                if i not in self.store:
+                    continue
                 self.store[i]['labels'] |= set(body.get('addLabelIds', []))
                 self.store[i]['labels'] -= set(body.get('removeLabelIds', []))
             return {}
         return _Call(run)
-
-
-class _DemoResponse:
-    ok = True
-    is_redirect = False
 
 
 def enable(language=None):
@@ -180,10 +237,12 @@ def enable(language=None):
         with open(os.path.join(accounts.ACCOUNTS_DIR, account, 'token.json'), 'w') as f:
             f.write('{}')
     accounts.get_service = lambda account: mailboxes[account]
+    accounts.get_filter_service = lambda account: mailboxes[account]
+    accounts.filter_authorized = lambda account: account in mailboxes
     gmail.quota.units_per_minute = 0  # sahte kutuda Gmail kotası yok
     # .example alan adları çözülmez; one-click kontrolü genel IP görsün, istek dışarı gitmesin.
     unsubscribe._resolve_host = lambda hostname: {'93.184.215.14'}
-    unsubscribe.requests.post = lambda *args, **kwargs: _DemoResponse()
+    unsubscribe._post_one_click = lambda *_: True
     web.DEMO_MODE = True
     total = sum(len(m.store) for m in mailboxes.values())
     print(t('demo.banner', accounts=len(mailboxes), messages=total, folder=data_dir))

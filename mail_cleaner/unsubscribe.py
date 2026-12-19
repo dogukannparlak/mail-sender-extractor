@@ -5,7 +5,8 @@ import socket
 from urllib.parse import urlparse
 
 import requests
-from urllib3.exceptions import LocationParseError
+from urllib3 import HTTPSConnectionPool, Timeout
+from urllib3.exceptions import HTTPError, LocationParseError
 from urllib3.util import parse_url
 
 from .gmail import fetch_metadata, from_address, gmail_execute, message_headers
@@ -47,28 +48,58 @@ def is_safe_one_click_url(url, resolve=True):
     # "https://127.0.0.1\\@x.com/" urlparse'a göre x.com, requests'e göre 127.0.0.1.
     # Kimlik bilgisi/ters eğik çizgi içeren URL'leri reddedip iki ayrıştırıcının
     # aynı host'u görmesini şart koşuyoruz.
-    if '\\' in url:
+    if not _safe_url_syntax(url):
         return False
-    parsed = urlparse(url)
+    return bool(_public_addresses(url)) if resolve else True
+
+
+def _safe_url_syntax(url):
+    if '\\' in url or any(ord(ch) <= 32 or ord(ch) == 127 for ch in url):
+        return False
     try:
+        parsed = urlparse(url)
+        port = parsed.port
         u3 = parse_url(url)
-    except LocationParseError:
+    except (ValueError, LocationParseError):
         return False
     if parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None or u3.auth:
         return False
     if (u3.host or '').strip('[]').lower() != parsed.hostname.lower():
         return False
-    if not resolve:  # onaydan önce DNS sorgusu bile gönderene "çıkmaya çalıştı" bilgisini sızdırır
-        return True
+    return port is None or 1 <= port <= 65535
+
+
+def _public_addresses(url):
     try:
-        addresses = _resolve_host(parsed.hostname)
-    except (socket.gaierror, UnicodeError):
-        return False
-    for addr in addresses:
-        ip = ipaddress.ip_address(addr.split('%')[0])
-        if not ip.is_global:
-            return False
-    return bool(addresses)
+        addresses = _resolve_host(urlparse(url).hostname)
+        # Only validate canonical numeric IPs. Reject scoped IPv6 addresses and
+        # any result that is local, reserved or otherwise not globally routable.
+        ips = [ipaddress.ip_address(addr) for addr in addresses if '%' not in addr]
+        if len(ips) != len(addresses) or any(not ip.is_global or ip.is_multicast or ip.is_reserved for ip in ips):
+            return []
+        return sorted(str(ip) for ip in ips)
+    except (socket.gaierror, UnicodeError, ValueError):
+        return []
+
+
+def _post_one_click(url, address):
+    """Use the validated numeric IP for TCP, the original name for TLS and Host."""
+    target = parse_url(url)
+    hostname = target.host.strip('[]')
+    pool = HTTPSConnectionPool(address, port=target.port or 443, server_hostname=hostname,
+                               assert_hostname=hostname, cert_reqs='CERT_REQUIRED',
+                               ca_certs=requests.certs.where(), timeout=Timeout(total=10))
+    try:
+        response = pool.urlopen('POST', target.request_uri,
+                                body=b'List-Unsubscribe=One-Click',
+                                headers={'Host': target.netloc, 'Content-Type': 'application/x-www-form-urlencoded'},
+                                redirect=False, retries=False, preload_content=False)
+        try:
+            return 200 <= response.status < 300
+        finally:
+            response.close()
+    finally:
+        pool.close()
 
 
 def find_unsubscribe_info(service, email, confirm_one_click=False):
@@ -95,15 +126,14 @@ def find_unsubscribe_info(service, email, confirm_one_click=False):
         if not confirm_one_click:
             return {'status': 'one_click_available', 'url': http_url}
         # one_click_failed: onaylı deneme sonuç vermedi; Abonelikler sayfası bunu satırda gösterir.
-        if not is_safe_one_click_url(http_url):
+        addresses = _public_addresses(http_url)
+        if not addresses:
             return {'status': 'manual_link', 'url': http_url, 'one_click_failed': True}
         try:
-            r = requests.post(http_url, data={'List-Unsubscribe': 'One-Click'},
-                              timeout=10, allow_redirects=False)
-            if r.ok and not r.is_redirect:
+            if _post_one_click(http_url, addresses[0]):
                 return {'status': 'done', 'url': http_url}
             return {'status': 'manual_link', 'url': http_url, 'one_click_failed': True}
-        except requests.RequestException:
+        except (HTTPError, OSError, requests.RequestException):
             return {'status': 'manual_link', 'url': http_url, 'one_click_failed': True}
 
     if http_url:

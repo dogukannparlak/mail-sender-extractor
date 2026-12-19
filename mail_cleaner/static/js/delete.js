@@ -19,11 +19,14 @@ async function deleteSenders(picked) {
     const skipped = count.details.reduce((sum, d) => sum + (d.skipped || 0), 0);
     const scopeKey = state.scope === 'all' ? 'delete.scope_all' : 'delete.scope_inbox';
 
+    const future = el('input',{type:'checkbox'});
     const ok = await confirmDialog({
       title: t('delete.confirm_title', { mails: tn('unit.mail', count.total) }),
       lines: [
         t('dialog.account', { account: state.account }),
         t('delete.confirm_body', { senders: tn('unit.sender', picked.length), scope: t(scopeKey), mails: tn('unit.mail', count.total) }),
+        protectedLine(count),
+        senders.length === 1 && el('label',{},future,' ', t('desk.filter_trash')),
         skipped ? t('delete.skipped', { mails: tn('unit.mail', skipped) }) : null,
       ].filter(Boolean),
       items: count.details.map(d => `${d.email} · ${tn('unit.mail', d.count)}`),
@@ -32,18 +35,28 @@ async function deleteSenders(picked) {
     });
     if (!ok) return;
 
+    if (future.checked) {
+      const permissions = await api('/api/filters');
+      if (!permissions.permission) { notify(t('desk.auth')+' · '+t('desk.filters'),{error:true}); return; }
+    }
     $('deleteBtn').textContent = t('delete.moving');
     notify(t('delete.moving_notice'));
     const result = await pollMutation(await api('/api/delete', { senders, scope: state.scope, background: true }));
 
+    state.previewCache.clear();
+    closePreview(true);
     const removed = new Set(result.details.map(d => d.sender));
     const remaining = state.data.gonderenler.filter(g => !removed.has(g.gonderen));
     setData({ toplam_mail_sayisi: remaining.reduce((sum, g) => sum + g.mail_sayisi, 0), gonderenler: remaining });
     await refreshUndo();
     notify(t('delete.done', { mails: tn('unit.mail', result.total_deleted), account: result.account }), {
       details: result.details.map(d => `${d.email}: ${tn('unit.mail', d.deleted)}`),
-      action: result.total_deleted ? { label: t('undo.label'), onclick: undoLastDelete } : null,
+      action: result.total_deleted ? { label: t('undo.label'), onclick: () => undoLastDelete() } : null,
     });
+    if (future.checked) {
+      try { await createRule(senders[0],'trash'); }
+      catch (e) { notifyError(t('desk.filters'),e); }
+    }
   } catch (err) {
     notifyError(t('delete.failed'), err);
     // İşlem yarıda kesildiyse bir kısmı taşınmış olabilir: listeyi ve geri alma durumunu tazele.
@@ -69,12 +82,15 @@ async function refreshUndo() {
   }
 }
 
-async function undoLastDelete() {
+async function undoLastDelete(id) {
   setBusy(true);
   notify(t('undo.running'));
   try {
-    const result = await pollMutation(await api('/api/undo', { background: true }));
+    const result = await pollMutation(await api('/api/undo', { background: true, id }));
+    state.previewCache.clear();
+    closePreview(true);
     await load();
+    if (result.action && result.action !== 'delete') return notify(t('desk.restored',{count:result.restored}));
     notify(t('undo.done', { mails: tn('unit.mail', result.restored) }) +
       (result.missing ? ' ' + t('undo.missing', { mails: tn('unit.mail', result.missing) }) : ''),
       { details: result.senders });
@@ -88,7 +104,7 @@ async function undoLastDelete() {
 
 
 async function pollMutation(job) {
-  const label = job.kind === 'undo' ? t('undo.running') : t('delete.moving_notice');
+  const label = job.kind === 'undo' ? t('undo.running') : job.kind === 'delete' ? t('delete.moving_notice') : actionTitle(job.kind);
   const bar = el('progress', { 'aria-label': label });
   const text = el('span', { class: 'notice-text' }, label);
   $('notice').replaceChildren(text, bar);
@@ -117,7 +133,8 @@ async function resumeMutation() {
   setBusy(true);
   try {
     const result = await pollMutation(job);
-    notify(job.kind === 'undo' ? t('undo.done', { mails: tn('unit.mail', result.restored) }) :
+    if (result.total_changed != null) notify(t('desk.changed',{count:result.total_changed}));
+    else notify(job.kind === 'undo' ? t('undo.done', { mails: tn('unit.mail', result.restored) }) :
       t('delete.done', { account, mails: tn('unit.mail', result.total_deleted) }));
   } catch (err) {
     notifyError(job.kind === 'undo' ? t('undo.failed') : t('delete.failed'), err);

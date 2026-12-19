@@ -10,21 +10,13 @@ import threading
 
 TITLE = 'Mail Sender Extractor'
 
-# Menü metinleri (arayüz dili: .env'deki LANGUAGE, boşsa sistem dili)
-MENU = {
-    'tr': {'go': 'Git', 'home': 'Ana sayfa', 'subs': 'Abonelikler', 'notif': 'Bildirimler', 'log': 'Etkinlik günlüğü',
-           'settings': 'Ayarlar…', 'file': 'Dosya', 'csv': 'CSV dışa aktar', 'data': 'Veri klasörünü aç',
-           'backup': 'Yedekle', 'browser': 'Tarayıcıda aç', 'help': 'Yardım', 'setup': 'Kurulum rehberi', 'features': 'Özellikler',
-           'config': 'Yapılandırma'},
-    'en': {'go': 'Go', 'home': 'Home', 'subs': 'Subscriptions', 'notif': 'Notifications', 'log': 'Activity log',
-           'settings': 'Settings…', 'file': 'File', 'csv': 'Export CSV', 'data': 'Open data folder',
-           'backup': 'Back up', 'browser': 'Open in browser', 'help': 'Help', 'setup': 'Setup guide', 'features': 'Features',
-           'config': 'Configuration'},
-}
+LOCALIZATION = {'cocoa.menu.about': 'Hakkında', 'cocoa.menu.services': 'Servisler',
+                'cocoa.menu.hide': 'Gizle', 'cocoa.menu.hideOthers': 'Diğerlerini gizle',
+                'cocoa.menu.showAll': 'Tümünü göster', 'cocoa.menu.quit': 'Çık'}
 
 
 def menu_language(configured):
-    if configured in MENU:
+    if configured in ('tr', 'en'):
         return configured
     system = (os.environ.get('LANG') or '').lower()
     try:
@@ -33,30 +25,6 @@ def menu_language(configured):
     except ImportError:
         pass
     return 'tr' if system.startswith('tr') else 'en'
-
-
-def build_menu(window, language):
-    """Yerel macOS menüsü: sayfalar, dosya işlemleri ve yardım. Eylemler sayfadaki JS'e iletilir."""
-    from webview.menu import Menu, MenuAction, MenuSeparator
-    m = MENU[language]
-
-    def go(path):
-        return lambda: window.evaluate_js(f'appGo({path!r})')
-
-    def post(url):
-        js = f"appPost({url!r})"
-        return lambda: window.evaluate_js(js)
-
-    return [
-        Menu('__app__', [MenuAction(m['settings'], go('/settings')), MenuAction(m['data'], post('/api/data/open')),
-                         MenuAction(m['config'], go('/help/configuration'))]),
-        Menu(m['file'], [MenuAction(m['csv'], post('/api/export/csv')), MenuAction(m['backup'], post('/api/data/backup')),
-                         MenuSeparator(),
-                         MenuAction(m['browser'], lambda: window.evaluate_js('openInBrowser()'))]),
-        Menu(m['go'], [MenuAction(m['home'], go('/')), MenuAction(m['subs'], go('/subscriptions')),
-                       MenuAction(m['notif'], go('/notifications')), MenuAction(m['log'], go('/activity-log'))]),
-        Menu(m['help'], [MenuAction(m['setup'], go('/help/setup')), MenuAction(m['features'], go('/help/features'))]),
-    ]
 
 
 def main():
@@ -84,8 +52,17 @@ def main():
     url = f'http://127.0.0.1:{server.server_port}/'
     language = menu_language(settings.language)
     try:
-        window = webview.create_window(TITLE, url, width=1280, height=840, min_size=(900, 600))
-        webview.start(lambda: _start_menubar(window, url, language, settings), menu=build_menu(window, language))
+        from . import commands
+        webview.settings['SHOW_DEFAULT_MENUS'] = False
+        window = webview.create_window(TITLE, url, width=1280, height=840, min_size=(900, 600),
+                                       js_api=commands.DetailWindow(url))
+        menus, labels, toggles = commands.build_menu(window, language)
+
+        def ready():
+            _start_menubar(window, url, language, settings)
+            commands.watch(window, labels, toggles)
+
+        webview.start(ready, menu=menus, localization=LOCALIZATION if language == 'tr' else {})
     finally:
         server.shutdown()
 

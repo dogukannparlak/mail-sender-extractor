@@ -33,7 +33,7 @@ if ($('sort')) {
 
   async function mark(targets, read, ids) {
     try {
-      const res = await fetch('/api/notifications/read', {
+      const res = await localRequest('/api/notifications/read', {
         method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ account, ids, read }),
       });

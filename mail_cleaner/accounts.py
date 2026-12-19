@@ -1,10 +1,9 @@
 """Hesaplar: her Gmail hesabının token'ı ve verileri ayrı klasörde (ACCOUNTS_DIR/<adres>/)."""
-import json
 import os
 import shutil
 import threading
 
-from . import auth, gmail
+from . import auth, gmail, keychain
 from .i18n import t
 from .config import BASE_DIR, settings
 from .gmail import EMAIL_RE
@@ -29,6 +28,8 @@ class AccountPaths:
         self.root = os.path.join(ACCOUNTS_DIR, account)
         self.external_token = account in EXTRA_ACCOUNT_TOKENS
         self.token = EXTRA_ACCOUNT_TOKENS.get(account) or os.path.join(self.root, 'token.json')
+        self.readonly_token = os.path.join(self.root, 'readonly_token.json')
+        self.filter_token = os.path.join(self.root, 'filter_token.json')
         # Bu hesabın kendi Google Cloud istemcisi (client_secret_….json); her hesap bağımsız bağlanır.
         self.client = os.path.join(self.root, 'credentials.json')
         self.csv = os.path.join(self.root, 'senders.csv')
@@ -55,7 +56,7 @@ def _folder_names():
 def list_accounts():
     """Bağlı hesaplar: token'ı olanlar."""
     names = _folder_names() | set(EXTRA_ACCOUNT_TOKENS)
-    return sorted(name for name in names if os.path.exists(AccountPaths(name).token))
+    return sorted(name for name in names if auth.token_exists(AccountPaths(name).token))
 
 
 def signed_out():
@@ -65,7 +66,7 @@ def signed_out():
 def list_pending():
     """Girişi bekleyen hesaplar: klasörüne istemci dosyası konmuş ama henüz token'ı olmayanlar."""
     return sorted(name for name in _folder_names()
-                  if os.path.exists(AccountPaths(name).client) and not os.path.exists(AccountPaths(name).token))
+                  if os.path.exists(AccountPaths(name).client) and not auth.token_exists(AccountPaths(name).token))
 
 
 def has_shared_client():
@@ -122,6 +123,82 @@ def get_service(account):
     return service
 
 
+def _client_for_account(paths, token_path=None):
+    # External accounts may use a shared client or have only the existing
+    # token's desktop client ID and secret. The token is never used for Gmail API calls here.
+    if os.path.exists(paths.client):
+        return auth.load_client_config(paths.client)
+    token_path = token_path or paths.token
+    if has_shared_client() and not auth.token_exists(token_path):
+        return auth.load_client_config(auth.CREDENTIALS_PATH)
+    if has_shared_client() and _client_id(auth.CREDENTIALS_PATH, 'client') == _client_id(token_path, 'token'):
+        return auth.load_client_config(auth.CREDENTIALS_PATH)
+    try:
+        token = auth.token_info(token_path)
+        return auth.validate_client_config({'installed': {
+            'client_id': token['client_id'], 'client_secret': token['client_secret'],
+            'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            'token_uri': 'https://oauth2.googleapis.com/token',
+            'redirect_uris': ['http://localhost'],
+        }})
+    except (OSError, KeyError, ValueError):
+        raise ValueError(t('err.client_file_needed')) from None
+
+
+def filter_authorized(account):
+    try:
+        return auth.token_exists(resolve(account).filter_token)
+    except ValueError:
+        return False
+
+
+def authorize_filters(account, on_url=None):
+    paths = resolve(account)
+    os.makedirs(paths.root, mode=0o700, exist_ok=True)
+    return auth.authorize_separate(paths.filter_token, _client_for_account(paths), paths.account,
+                                   auth.FILTER_SCOPES, on_url)
+
+
+def get_filter_service(account):
+    paths = resolve(account)
+    service = auth.get_separate_service(paths.filter_token, auth.FILTER_SCOPES)
+    service.quota_limiter = gmail.account_limiter(paths.account)
+    return service
+
+
+def get_readonly_service(account):
+    paths = readonly_account(account)
+    os.makedirs(paths.root, mode=0o700, exist_ok=True)
+    # The CLI is interactive. It never reads/refreshes the modify grant as a
+    # Gmail service and can reauthorize only its separate readonly grant.
+    try:
+        service = auth.get_separate_service(paths.readonly_token, auth.READONLY_SCOPES)
+    except auth.RefreshError:
+        source = paths.readonly_token if auth.token_exists(paths.readonly_token) else paths.token
+        auth.authorize_separate(paths.readonly_token, _client_for_account(paths, source), paths.account,
+                                auth.READONLY_SCOPES)
+        service = auth.get_separate_service(paths.readonly_token, auth.READONLY_SCOPES)
+    service.quota_limiter = gmail.account_limiter(paths.account)
+    return service
+
+
+def readonly_account(account=None):
+    """Resolve CSV accounts independently of the web application's modify grant."""
+    names = set(list_accounts()) | set(list_pending())
+    names.update(name for name in _folder_names() if auth.token_exists(AccountPaths(name).readonly_token))
+    if account:
+        account = str(account).strip().lower()
+        if account not in names and (not EMAIL_RE.fullmatch(account) or not has_shared_client()):
+            raise ValueError(t('err.unknown_account', account=repr(account)))
+        return AccountPaths(account)
+    if len(names) == 1:
+        return AccountPaths(names.pop())
+    if not names and has_shared_client():
+        client = auth.load_client_config(auth.CREDENTIALS_PATH)
+        return AccountPaths(auth.authorize_readonly_account(ACCOUNTS_DIR, client))
+    raise ValueError(t('err.account_required') if not names else t('err.account_unspecified'))
+
+
 def sign_in_plan(client_config=None, pending=None, reauth=False):
     """Hangi istemciyle, hangi hesap için giriş yapılacağı. Öncelik: girişi bekleyen klasör >
     yüklenen istemci dosyası > (varsa) ortak credentials.json. (istemci, beklenen adres) döner."""
@@ -142,13 +219,18 @@ def sign_in_plan(client_config=None, pending=None, reauth=False):
 
 
 def add_account(client_config, expected_email=None, on_url=None):
+    if expected_email in EXTRA_ACCOUNT_TOKENS:
+        return auth.add_account(ACCOUNTS_DIR, client_config, expected_email, on_url,
+                                token_path=EXTRA_ACCOUNT_TOKENS[expected_email])
     return auth.add_account(ACCOUNTS_DIR, client_config, expected_email, on_url)
 
 
 def remove_token(paths):
     if paths.external_token:
         raise ValueError(t('err.env_account_remove', account=paths.account))
-    os.remove(paths.token)
+    # Disconnect all grants for this account. Its non-secret data stays intact.
+    for token_path in (paths.filter_token, paths.readonly_token, paths.token):
+        auth.remove_token(token_path)
 
 
 def migrate_legacy_account():
@@ -156,7 +238,7 @@ def migrate_legacy_account():
 
     Hesabın adresi Gmail'den (getProfile) öğrenilir; ağ yoksa taşıma yapılmaz, sonra tekrar denenir.
     """
-    if not os.path.exists(LEGACY_TOKEN_PATH):
+    if not auth.token_exists(LEGACY_TOKEN_PATH):
         return None
     account = auth.account_email(auth.get_service(LEGACY_TOKEN_PATH))
     paths = AccountPaths(account)
@@ -165,18 +247,18 @@ def migrate_legacy_account():
         source = os.path.join(BASE_DIR, old_name)
         if os.path.exists(source) and not os.path.exists(os.path.join(paths.root, new_name)):
             shutil.move(source, os.path.join(paths.root, new_name))
-    if os.path.exists(paths.token):
-        os.remove(LEGACY_TOKEN_PATH)  # aynı hesap zaten eklenmiş; eski kopya gereksiz
-    else:
-        shutil.move(LEGACY_TOKEN_PATH, paths.token)
+    if not auth.token_exists(paths.token):
+        if keychain.has_reference(LEGACY_TOKEN_PATH):
+            shutil.move(keychain.reference_path(LEGACY_TOKEN_PATH), keychain.reference_path(paths.token))
+        if os.path.isfile(LEGACY_TOKEN_PATH):
+            shutil.move(LEGACY_TOKEN_PATH, paths.token)
     adopt_shared_client(paths)
     return account
 
 
 def _client_id(path, kind):
     try:
-        with open(path, encoding='utf-8') as f:
-            data = json.load(f)
+        data = auth.token_info(path) if kind == 'token' else auth.load_client_config(path)
     except (OSError, ValueError):
         return None
     return (data.get('installed') or {}).get('client_id') if kind == 'client' else data.get('client_id')

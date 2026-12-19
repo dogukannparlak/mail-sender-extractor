@@ -549,3 +549,73 @@ def test_summary_attachments_and_combined_view(ui_browser, server_url, demo_mode
         assert page.locator('#deleteBtn').count() == 0
     finally:
         context.close()
+
+
+def test_virtual_30000_keyboard_selection_and_scroll(ui_page):
+    page = ui_page
+    page.set_default_timeout(5000)
+    page.evaluate("""() => setData({toplam_mail_sayisi:30000,gonderenler:Array.from({length:30000},(_,i)=>({
+        gonderen:'id'+i+'@example.org', ad:'User '+i, mail_sayisi:1, kategori:'kisisel'}))})""")
+    first = page.locator('.sender-checkbox').first
+    first.focus()
+    page.keyboard.press('x')
+    assert first.is_checked()
+    page.evaluate('window.scrollTo(0,document.body.scrollHeight)')
+    page.wait_for_selector('[data-start="29984"] .sender-row')
+    assert page.locator('.sender-row').count() < 500
+    assert page.evaluate('document.activeElement.checked && state.selected.size === 1')
+    page.keyboard.press('x')
+    assert page.evaluate('state.selected.size === 0')
+
+
+def test_panel_details_and_commands(ui_page):
+    page = ui_page
+    page.set_default_timeout(5000)
+    page.evaluate("desktopCommand('preview')")
+    page.wait_for_selector('#reader .preview-item')
+    with page.expect_popup() as detail:
+        page.click('#detach')
+    detail.value.wait_for_selector('.preview-item', timeout=5000)
+    assert detail.value.locator('#deleteBtn').count() == 0
+    page.evaluate("desktopCommand('preview')")
+    assert page.is_hidden('#reader')
+    page.keyboard.press('Control+k')
+    assert page.is_visible('#choices')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#choices', state='hidden')
+    page.bring_to_front()
+    page.focus('#paletteBtn')
+    page.keyboard.press('/')
+    assert page.evaluate("document.activeElement.id") == 'searchInput'
+
+
+def test_saved_view_desktop_archive_and_history(ui_page):
+    page = ui_page
+    page.set_default_timeout(6000)
+    page.fill('#searchInput', 'ornekmarket')
+    page.select_option('#scopeSelect', 'all')
+    page.select_option('#sortSelect', 'size_desc')
+    page.click('#saveView')
+    page.fill('#choices input', 'market')
+    page.click('#choiceOk')
+    page.wait_for_selector('#saved option[value="market"]', state='attached')
+    page.click('#resetView')
+    page.select_option('#scopeSelect', 'inbox')
+    page.select_option('#saved', 'market')
+    assert page.input_value('#scopeSelect') == 'all'
+    assert page.input_value('#searchInput') == 'ornekmarket'
+    assert page.input_value('#sortSelect') == 'size_desc'
+    sender = row(page, 'kampanya@ornekmarket.example')
+    sender.locator('.sender-checkbox').check()
+    page.evaluate("desktopCommand('archive'); void 0")
+    page.wait_for_selector('#confirmDialog[open]')
+    assert 'demo@ornek.example' in page.inner_text('#confirmContent')
+    confirm(page)
+    page.wait_for_function('!state.busy && !state.selected.size')
+    assert sender.count() == 1
+    page.click('#historyBtn')
+    page.wait_for_selector('#choices[open]')
+    assert 'kampanya@ornekmarket.example' in page.inner_text('#choiceContent')
+    page.click('#choiceOk')
+    page.wait_for_function('!state.busy')
+    assert page.evaluate("async () => (await api('/api/undo/history')).actions.length") == 0

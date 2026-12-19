@@ -1,0 +1,68 @@
+body { --rail: 220px; --reader: 0px; --panel: color-mix(in srgb, var(--card) 66%, var(--bg)); padding-left: var(--rail); padding-right: var(--reader); }
+body.hide-rail { --rail: 0px; }
+body.reading { --reader: clamp(300px, 25vw, 410px); }
+#sidebar, #reader { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--panel); border-right: 1px solid var(--border); overflow: auto; padding: 20px 12px; z-index: 11; }
+#sidebar h2 { text-transform: uppercase; color: var(--muted); font-weight: 600; font-size: 11px; letter-spacing: .07em; margin: 9px 10px; }
+#sidebar h2:not(:first-child) { margin-top: 30px; }
+#sidebar .header-links { display: grid; gap: 3px; }
+#sidebar .log-link, #accountRows button { display:flex; align-items:center; text-align:left; padding: 9px 10px; width:100%; border:0; border-radius:8px; background:none; font-size:13px; font-weight:500; color:var(--text); gap:6px; text-decoration:none; }
+#accountRows .email { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+#accountRows small { margin-left:auto; font-variant-numeric:tabular-nums; }
+#accountRows .health { display:block; margin:-3px 10px 6px; font-size:11px; color:var(--muted); }
+#accountRows .expired { color:var(--accent-text); font-weight:600; }
+#sidebar .log-link:hover,#accountRows button:hover { background:var(--bg); }
+#accountRows [aria-current=true] { color:var(--accent-text); background:var(--accent-soft); font-weight:600; }
+.hide-rail #sidebar, #sidebar [hidden] {display:none;}
+#reader { inset:0 0 0 auto; border:0; border-left:1px solid var(--border); width:var(--reader); background:var(--card); padding:19px; }
+.reader-heading { display:flex; gap:8px; align-items:center; margin-bottom:24px; }
+.reader-heading strong { margin-right:auto; }
+#readerBody { font-size:14px; overflow-wrap:anywhere; }
+#readerBody .preview-head { display:block; }
+#readerBody .preview-subject { white-space:normal; font-weight:600; display:block; margin-bottom:6px; }
+#readerBody .preview-snippet { display:block; line-height:1.5; margin-top:7px; }
+#readerBody .preview-item { padding:15px 0; }
+header { padding:14px 22px; gap:12px; }
+.header-row { justify-content:flex-start; gap:8px; }
+.scan-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.scan-actions button { font-size:13px; padding:7px 11px; }
+#sideToggle {display:flex;align-items:center;}
+#paletteBtn {margin-left:auto;}
+main {max-width:1280px; padding:16px 22px calc(var(--bar-height) + 28px);}
+.action-bar { left:var(--rail); right:var(--reader); justify-content:flex-start; padding:10px 22px; }
+.sender-count small {display:block; font-size:10px; margin-top:4px; white-space:nowrap; }
+.sender-info {cursor:pointer;}
+.sender-row.reading {background:var(--accent-soft);}
+.sender-list [data-start]+[data-start] {border-top:1px solid var(--border);}
+.compact .sender-row {padding-block:4px;}
+.compact .sender-email {font-size:11px;}
+#choices {width:min(490px,94vw);}
+#choiceContent {display:grid; gap:12px; overflow:auto; max-height:60vh; overflow-wrap:anywhere;}
+#choiceContent input:not([type=checkbox]), #choiceContent select {font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:9px;border-radius:7px;width:100%;}
+#choiceContent button { text-align:left; white-space:normal; padding:9px; font-size:14px; }
+#choiceContent button:focus-visible { outline-offset:-2px; }
+#choiceContent .menu-list { display:grid; gap:4px; }
+#choiceContent .rule { display:flex; justify-content:space-between; gap:10px; align-items:center; }
+#choiceContent p {margin:0;}
+#choiceContent [hidden] {display:none;}
+#saved {max-width:180px;}
+#senders {container-type:inline-size;}
+@container (max-width: 820px) {
+ .sender-row {flex-wrap:wrap;gap:6px 10px;}
+ .sender-row .row-actions {flex:1 1 100%;justify-content:flex-start;padding-left:26px;}
+ .sender-row .sender-info {flex-basis:60%;}
+}
+@media(max-width:1099px) {
+ body,body.reading { --reader:0px; }
+ #reader {display:none;}
+}
+@media(max-width:899px) {
+ body {--rail:0px;}
+ #sidebar {display:none;}
+ body.show-rail #sidebar {display:block; width:min(270px,80vw); box-shadow:0 8px 25px #0003;}
+ header,main,.action-bar {padding-inline:12px;}
+ .account-bar {max-width:100%;}
+ #accountSelect {max-width:100%;}
+}
+@media(prefers-reduced-motion:reduce) { * {scroll-behavior:auto;} }
+body.dense .sender-row { padding-block: 3px; min-height: 36px; gap: 6px; }
+body.dense .sender-row .small-btn { padding-block: 2px; }

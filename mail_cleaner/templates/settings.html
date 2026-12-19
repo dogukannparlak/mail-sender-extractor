@@ -9,7 +9,7 @@
   <h1>{{ t('nav.settings') }}</h1>
   <div id="notice" role="status" aria-live="polite" class="hint"></div>
 
-  <h2>{{ t('settings.general') }}</h2>
+  <h2 id="scanning">{{ t('settings.general') }}</h2>
   <form id="settingsForm" class="settings-form">
     <label>{{ t('settings.language') }}
       <select name="LANGUAGE">
@@ -31,7 +31,7 @@
     <p class="hint">{{ t('settings.check_on_open_hint') }}</p>
     {% if in_app %}
     <h3>{{ t('settings.app') }}</h3>
-    <label class="check"><input type="checkbox" name="RUN_IN_BACKGROUND" value="1"{% if values.RUN_IN_BACKGROUND == '1' %} checked{% endif %}> {{ t('settings.run_in_background') }}</label>
+    <label id="background" class="check"><input type="checkbox" name="RUN_IN_BACKGROUND" value="1"{% if values.RUN_IN_BACKGROUND == '1' %} checked{% endif %}> {{ t('settings.run_in_background') }}</label>
     <label>{{ t('settings.background_check') }}
       <select name="BACKGROUND_CHECK_MINUTES">
         {% set minutes = values.BACKGROUND_CHECK_MINUTES | int %}
@@ -60,6 +60,13 @@
   </div>
   <p class="hint">{{ t('settings.backup_warning') }}</p>
 
+  <form id="restoreForm">
+    <input type="file" name="backup" accept=".zip" required aria-label="{{ t('data.restore') }}">
+    <button>{{ t('data.restore') }}</button>
+  </form>
+  <h2 id="accounts">{{ t('data.accounts') }}</h2>
+  <a href="/#add">{{ t('data.add') }}</a> · <a href="/">{{ t('data.manage') }}</a>
+  <div id="credentials"></div>
   <h2>{{ t('settings.help') }}</h2>
   <p><a href="/help/setup">{{ t('help.setup') }}</a> · <a href="/help/features">{{ t('help.features') }}</a> · <a href="/help/configuration">{{ t('help.configuration') }}</a></p>
 </main>

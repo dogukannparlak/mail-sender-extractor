@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('nav.insights') }} · {{ t('app.name') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+{% endblock %}
+{% block body %}
+<main>
+  {% set current_page = 'insights' %}{% include '_nav.html' %}
+  <h1>{{ t('nav.insights') }}{% if page_account %} · {{ page_account }}{% endif %}</h1>
+  {% if weeks %}
+  <section aria-labelledby="weeklyTitle">
+    <h2 id="weeklyTitle">{{ t('insights.weekly') }}</h2>
+    <p class="hint">{{ t('insights.hint') }}</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>{{ t('insights.week') }}</th><th>{{ t('insights.arrived') }}</th><th>{{ t('insights.trashed') }}</th><th>{{ t('insights.archived') }}</th><th>{{ t('insights.undo_trash') }}</th><th>{{ t('insights.undo_archive') }}</th></tr></thead>
+        <tbody>
+        {% for week in weeks %}
+        <tr><td>{{ week.baslangic.strftime('%d.%m.%Y' if lang == 'tr' else '%Y-%m-%d') }} – {{ week.bitis.strftime('%d.%m.%Y' if lang == 'tr' else '%Y-%m-%d') }}</td>
+          <td>{{ week.gelen if observed else '—' }}</td><td>{{ week.temizlenen }}</td><td>{{ week.arsivlenen }}</td><td>{{ week.geri_alinan }}</td><td>{{ week.arsiv_geri_alinan }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section aria-labelledby="subscriptionTitle">
+    <h2 id="subscriptionTitle">{{ t('insights.subscription_frequency') }}</h2>
+    <nav class="help-pages" aria-label="{{ t('insights.period') }}">
+      {% for period in periods %}<a href="{{ url_for('insights.page', days=period) }}" {% if period == days %}class="current" aria-current="page"{% endif %}>{{ t('insights.days', days=period) }}</a>{% endfor %}
+    </nav>
+    {% if ranked %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>{{ t('insights.sender') }}</th><th>{{ t('insights.messages') }}</th></tr></thead>
+        <tbody>
+        {% for row in ranked %}
+        <tr><td>{% if row.ad %}<strong>{{ row.ad }}</strong> <span class="muted">{{ row.adres }}</span>{% else %}{{ row.adres }}{% endif %}</td>
+          <td><meter min="0" max="{{ ranked[0].mail_sayisi }}" value="{{ row.mail_sayisi }}" aria-label="{{ row.mail_sayisi }}"></meter> {{ row.mail_sayisi }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="hint">{{ t('insights.no_subscriptions') }}</p>{% endif %}
+  </section>
+  {% else %}<p>{{ t('insights.no_account') }}</p>{% endif %}
+</main>
+{% endblock %}

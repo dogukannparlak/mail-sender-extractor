@@ -2,10 +2,11 @@
 
 *Other languages: [🇹🇷 Türkçe](doc-tr/README.md)*
 
-A local web app that scans your Gmail (inbox, spam and archive), groups messages by sender, and lets you bulk-trash or unsubscribe
-from the senders you pick, with an undo for the last delete. It also lists every newsletter with its unsubscribe link, warns you when
-a sender keeps mailing after you unsubscribed, and keeps a log of what you did. The interface is available in **English** and
-**Türkçe**. It runs only on your own machine (`localhost`); nothing is sent anywhere except Gmail's own API.
+A local Gmail workspace for macOS and browsers. Scan senders, preview recent mail, compare storage estimates and manage messages by account. Archive, label, mark as read or move to Trash with a count preview. Each account keeps its last five mail actions for undo, newest first.
+
+Use **make demo** for fake accounts, **make run** for the local server and **make test** for the test suite after installing dependencies. The UI supports English and Turkish. Google handles authentication and mail access. One-click unsubscribe contacts the confirmed provider. Manual update checks contact GitHub.
+
+![Demo showing the sender list, preview, actions and insights](doc/screenshots/demo.gif)
 
 > 🤖 **Tip:** You can ask an AI agent (e.g. Claude Code, Codex) to do the Google Cloud setup for you. Do the Google sign-in and consent screens yourself, and don't paste the contents of your `client_secret_….json` into the chat.
 

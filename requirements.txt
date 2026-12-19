@@ -5,3 +5,5 @@ requests==2.34.2
 # app.py imports urllib3 directly (URL parsing for the one-click SSRF check).
 urllib3==2.8.0
 Markdown==3.7
+# OAuth erişim ve yenileme tokenları (macOS SecItem API)
+pyobjc-framework-Security>=10.0; sys_platform == 'darwin'

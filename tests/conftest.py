@@ -157,6 +157,9 @@ def acct_paths():
 def isolate_data_files(tmp_path, monkeypatch):
     """Testler gerçek senders.csv / json dosyalarına asla yazmasın."""
     from mail_cleaner import accounts, auth, gmail, mailbox, protected, scanner, state, unsubscribe, web
+    from mail_cleaner import keychain
+    # Tests never touch the actual system Keychain. Unit tests may supply a fake.
+    monkeypatch.setattr(keychain, 'available', lambda: False)
     # Tek bir test hesabı: account alanı verilmeyen istekler onu kullanır.
     accounts_dir = tmp_path / 'accounts'
     (accounts_dir / TEST_ACCOUNT).mkdir(parents=True)
@@ -196,10 +199,24 @@ def inline_scan(monkeypatch):
 def demo_mode(monkeypatch):
     """demo.enable modül özniteliklerini doğrudan değiştirir; monkeypatch test sonunda geri alsın."""
     from mail_cleaner import accounts, demo, gmail, protected, unsubscribe, web
-    for module, name in ((accounts, 'get_service'), (accounts, 'ACCOUNTS_DIR'), (accounts, 'EXTRA_ACCOUNT_TOKENS'),
+    for module, name in ((accounts, 'get_service'), (accounts, 'get_filter_service'), (accounts, 'filter_authorized'),
+                         (accounts, 'ACCOUNTS_DIR'), (accounts, 'EXTRA_ACCOUNT_TOKENS'),
                          (accounts, 'LEGACY_TOKEN_PATH'),
                          (unsubscribe, '_resolve_host'), (web, 'DEMO_MODE')):
         monkeypatch.setattr(module, name, getattr(module, name))
-    monkeypatch.setattr(unsubscribe.requests, 'post', unsubscribe.requests.post)
+    monkeypatch.setattr(unsubscribe, '_post_one_click', unsubscribe._post_one_click)
     monkeypatch.setattr(gmail.quota, 'units_per_minute', gmail.quota.units_per_minute)
     return demo.enable()
+
+
+@pytest.fixture(autouse=True)
+def csrf_client(monkeypatch):
+    from flask.testing import FlaskClient
+    from mail_cleaner import web
+
+    class LocalClient(FlaskClient):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.environ_base['HTTP_X_CSRF_TOKEN'] = web.CSRF_TOKEN
+
+    monkeypatch.setattr(web.app, 'test_client_class', LocalClient)

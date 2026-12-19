@@ -5,7 +5,7 @@
   const isExternal = a => /^https?:/i.test(a.getAttribute('href') || '') && a.host !== location.host;
 
   function openExternal(url) {
-    fetch('/api/open-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
+    localRequest('/api/open-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })
       .catch(() => window.open(url, '_blank', 'noopener'));
   }
 
@@ -36,13 +36,13 @@
 
   // --- Etkin hesap: her sayfada ve sekmede aynı ---------------------------------
   async function activeAccount() {
-    const res = await fetch('/api/active-account');
+    const res = await localRequest('/api/active-account');
     return (await res.json()).active;
   }
 
   // Alt sayfalardaki hesap seçici: önce sunucuya yaz, sonra sayfayı yeni hesapla yenile.
   window.setActiveAccount = async function (account) {
-    await fetch('/api/active-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
+    await localRequest('/api/active-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
     location.href = location.pathname;  // ?account= kalmasın: sunucudaki etkin hesap geçerli
   };
 
@@ -84,7 +84,7 @@
   window.appPost = async function (url) {
     const account = (window.currentAccount && window.currentAccount()) || document.documentElement.dataset.account || '';
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
+      const res = await localRequest(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) window.appToast(data.error || t('err.unexpected'), true);
       else if (url !== '/api/data/open' && data.path) window.appToast(data.path);
@@ -93,3 +93,26 @@
     }
   };
 })();
+
+function desktopSnapshot() {
+  const modal = !!document.querySelector('dialog[open]');
+  const detail = location.pathname === '/detail';
+  const account = document.documentElement.dataset.account;
+  const commands = typeof desktopState === 'function' ? desktopState() : {csv:!!account,add:true};
+  return {modal,detail,...commands};
+}
+function desktopDispatch(id) {
+  if (document.querySelector('dialog[open]')) return;
+  if (id === 'browser') return openInBrowser();
+  if (id === 'short') return alert(t('desk.short') + '\n' + t('desk.keys'));
+  if (id === 'zoomIn' || id === 'zoomOut') {
+    document.body.style.zoom = Math.max(.6,Math.min(2,Number(document.body.style.zoom || 1) + (id === 'zoomIn' ? .1 : -.1)));
+    return;
+  }
+  if (location.pathname === '/detail') return;
+  if (id === '/api/export/csv' && !desktopSnapshot().csv) return;
+  if (id.startsWith('/api/')) return appPost(id);
+  if (id.startsWith('/')) return appGo(id);
+  if (id === 'add' && location.pathname !== '/') return appGo('/#add');
+  if (typeof desktopCommand === 'function') desktopCommand(id);
+}

@@ -22,7 +22,7 @@
   seçilemez; sunucu da onları silmeyi ve abonelikten çıkmayı reddeder.
 - **Gerçek sayıyla silme:** *yalnız gelen kutusu* ya da *tüm mailler* (arşiv ve spam dahil) seç; onay penceresi Çöp Kutusu'na gerçekten
   kaç mail gideceğini gösterir.
-- **Geri al:** son silme geri alınabilir. Mailler eski gelen kutusu, okunmadı ve spam durumlarıyla döner; arşivdeki mailler gelen
+- **Geri al:** hesap başına son beş posta işlemi en yeniden başlayarak geri alınabilir. Mailler eski gelen kutusu, okunmadı ve spam durumlarıyla döner; arşivdeki mailler gelen
   kutusuna düşmez.
 - **Abonelikten çıkma yalnız bağlantı varsa:** *Abonelikten çık* düğmesi yalnız çıkış bağlantısı (`List-Unsubscribe`, `https` ya da
   `mailto:`) okunabilen göndericilerde görünür. Tek tıkla çıkış (RFC 8058) yalnız gönderen listesini onayladıktan sonra gönderilir; aksi
@@ -61,3 +61,11 @@ Ana sayfanın (`/`) yanında **her seferinde tek hesabı** gösteren üç sayfa 
 Bir gönderen onaylı tek tıkla çıkıştan sonra kendiliğinden, ya da **Çıktım** ile elle "çıkıldı" olarak işaretlenir. Çıkışın gerçekten
 işe yaradığı ancak sonrasında mail gelmeyince kesinleşir: uygulama işaretten sonra gelen mailleri sayar ve son uyarıdan sonra daha fazla
 mail gelirse yeniden uyarır.
+
+## Çalışma alanı ve hesap verileri
+
+- ⌘F veya / aramayı, X seçimi, Delete çöp onayını, ⌘K komutları, ⌘, ayarları açar. Sayfalar menüsü göndereni salt okunur pencerede veya mevcut sayfayı tarayıcıda açar. Tarayıcı görünümü için uygulama açık kalmalıdır.
+- Hızlı tarama eski başlıkları kullanır. Eksik boyut tahminleri tam taramada tamamlanır. Kaydedilen aramalar ve akıllı listeler gönderenleri süzer. İşlemden önce kapsam ve ileti sayısı kontrol edilmelidir.
+- Gmail filtreleri gelecekteki iletileri etkiler ve ayrı izin gerektirir. Gmail eşleşmesi tam adresin ötesine geçebilir. Yeni bir koruma eklemeden önce o hesapta uygulamanın oluşturduğu tüm filtreler kaldırılmalıdır.
+- Ayarlardan eski anahtarlar macOS Anahtar Zinciri’ne kopyalanabilir. Eski dosyayı silmek ayrı onay gerektirir. Yedekler özel posta bilgileri ve OAuth istemci ayarları içerir. Geri yükleme mevcut dosyaları atlar. Eklenen hesaplara tekrar giriş gerekir.
+- Uygulama menüsünden güncellemeler kontrol edilebilir. Yeni sürümün disk görüntüsünü açtıktan sonra “İmzalı güncellemeyi kur” ile içindeki uygulama seçilir. Apple ekip ve uygulama kimlikleri eşleşmelidir. “Önceki sürüme dön” yerel yedeği kullanır.

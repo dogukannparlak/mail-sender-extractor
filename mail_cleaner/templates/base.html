@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="{{ lang }}"{% if in_app %} data-app="1"{% endif %}{% if page_account %} data-account="{{ page_account }}"{% endif %}>
 <head>
+<meta name="csrf-token" content="{{ csrf_token }}">
+<script src="{{ url_for('static', filename='js/request.js') }}"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{% block title %}{{ t('app.name') }}{% endblock %}</title>

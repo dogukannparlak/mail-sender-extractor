@@ -4,6 +4,7 @@ import re
 import threading
 import time
 import uuid
+import secrets
 from functools import wraps
 from urllib.parse import urlparse
 
@@ -16,7 +17,8 @@ from .config import settings
 from .i18n import COOKIE_NAME, LANGUAGES, current_language, messages_for, t, tn, use_language
 from .gmail import gmail_execute, quota
 from .mailbox import extract_email
-from .scanner import extract_senders
+from .scanner import extract_senders, ScanCheckpoint
+from . import insights, filters
 from .storage import read_json, write_json
 from .unsubscribe import find_unsubscribe_info
 from . import auth, storage
@@ -28,8 +30,11 @@ DEFAULT_SCOPE = settings.default_scope
 DEMO_MODE = False
 
 app = Flask(__name__)
+CSRF_TOKEN = secrets.token_urlsafe(32)
+app.jinja_env.globals['csrf_token'] = CSRF_TOKEN
 from .tools import bp as tools_bp  # noqa: E402  (ayarlar, dışa aktarma, belgeler)
 app.register_blueprint(tools_bp)
+app.register_blueprint(insights.bp)
 # İstekler küçük JSON'lar; en büyüğü yüklenen istemci dosyası (~1 KB).
 app.config['MAX_CONTENT_LENGTH'] = 256 * 1024
 
@@ -48,7 +53,7 @@ def inject_context():
     """Her şablonda: çeviri işlevi ve dil. Alt sayfalarda ayrıca: menüdeki hesap, hesap listesi, okunmamış bildirim sayısı."""
     language = current_language()
     context = {'in_app': os.environ.get('MAIL_CLEANER_APP') == '1', 't': t, 'tn': tn, 'lang': language, 'languages': LANGUAGES, 'messages': messages_for(language)}
-    if request.endpoint in ('subscriptions_page', 'notifications_page', 'log_page', 'tools.settings_page', 'tools.help_page'):
+    if request.endpoint in ('subscriptions_page', 'notifications_page', 'log_page', 'tools.settings_page', 'tools.help_page', 'insights.page'):
         paths = _page_paths()
         context.update(page_account=paths.account if paths else None, account_list=accounts.list_accounts(),
                        unread_notifications=subscriptions.unread_count(paths) if paths else 0)
@@ -58,6 +63,10 @@ def inject_context():
 @app.after_request
 def remember_language(response):
     """?lang=tr gibi bir istekle seçilen dil çerezde kalır (bağlantı paylaşılınca da, sayfa yenilenince de)."""
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    if response.mimetype in ('text/html', 'application/json'):
+        response.headers['Cache-Control'] = 'no-store'
     chosen = request.args.get('lang')
     if chosen in LANGUAGES:
         response.set_cookie(COOKIE_NAME, chosen, max_age=365 * 24 * 3600, samesite='Lax')
@@ -92,11 +101,16 @@ def reject_foreign_host():
     if hostname not in ALLOWED_HOSTNAMES:
         return jsonify({'error': t('err.foreign_host')}), 403
     # Host doğru olsa da başka bir site no-cors POST atabilir (ör. /api/scan).
-    if request.method == 'POST':
+    if request.method not in ('GET', 'HEAD', 'OPTIONS'):
+        if request.path == '/api/data/restore':
+            request.max_content_length = 64 * 1024 * 1024
+        supplied = request.headers.get('X-CSRF-Token', '')
+        if not secrets.compare_digest(supplied.encode(), CSRF_TOKEN.encode()):
+            return jsonify({'error': t('err.foreign_site')}), 403
         if request.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
             return jsonify({'error': t('err.foreign_site')}), 403
         origin = request.headers.get('Origin')
-        if origin and urlparse(origin).hostname not in {h.strip('[]') for h in ALLOWED_HOSTNAMES}:
+        if origin and origin != request.host_url.rstrip('/'):
             return jsonify({'error': t('err.foreign_site')}), 403
 
 
@@ -233,7 +247,11 @@ def _sign_in(client_config, expected):
         with _signin_lock:
             _signin['url'] = url
     try:
-        account = accounts.add_account(client_config, expected, on_url)
+        if client_config is None and expected:
+            accounts.authorize_filters(expected, on_url=on_url)
+            account = expected
+        else:
+            account = accounts.add_account(client_config, expected, on_url)
         state.forget_check(account)
         activity.record(accounts.AccountPaths(account), 'hesap_eklendi')
         with _signin_lock:
@@ -263,7 +281,11 @@ def api_accounts_add():
     client = body.get('client')
     if client is not None and not isinstance(client, dict):
         raise ValueError(t('err.client_must_be_object'))
-    client_config, expected = accounts.sign_in_plan(client_config=client, pending=body.get('pending'), reauth=body.get('reauth') is True)
+    if body.get('authorize_filters') is True:
+        client_config, expected = None, _current_paths(body).account
+    else:
+        client_config, expected = accounts.sign_in_plan(client_config=client, pending=body.get('pending'),
+                                                       reauth=body.get('reauth') is True)
     with _signin_lock:
         if _signin['state'] == 'waiting':
             raise state.Busy(t('err.signin_waiting'))
@@ -331,13 +353,16 @@ class ScanCancelled(Exception):
 
 def _scan(service, paths, full):
     account = paths.account
+    checkpoint = None
     try:
         scan_ids = {}
-        cache = {} if full else read_json(paths.scan_cache, {})
+        checkpoint = ScanCheckpoint(paths.scan_cache, full)
+        cache = checkpoint.cache
         known = set(cache)
         started = time.time()
         def progress(done, total):
             state.update_scan(account, processed=done, total=total)
+            checkpoint.save()
             if state.cancel_requested(account):
                 raise ScanCancelled
 
@@ -346,6 +371,12 @@ def _scan(service, paths, full):
         accounts.save_senders(paths, senders)
         write_json(paths.scan_ids, scan_ids)
         write_json(paths.scan_cache, cache, compact=True)
+        checkpoint.finish()
+        checkpoint = None
+        try:
+            insights.observe(paths, cache)
+        except Exception:
+            app.logger.exception('Could not update insights')
         mailbox.clear_verify_cache(account)
         state.update_scan(account, error=None)
         try:
@@ -376,6 +407,11 @@ def _scan(service, paths, full):
         state.update_scan(account, error=t('err.scan_unexpected'))
         activity.record(paths, 'tarama', tam=full, hata=t('err.unexpected_short'))
     finally:
+        if checkpoint:
+            try:
+                checkpoint.save(force=True)
+            except OSError:
+                app.logger.exception('Could not save scan checkpoint')
         state.update_scan(account, running=False, finished_at=time.time())
 
 
@@ -438,7 +474,8 @@ def mail_summary():
 def api_mail_summary():
     from .menubar import unread_total
     rows = mail_summary()
-    return jsonify(accounts=rows, unread=unread_total(rows))
+    return jsonify(accounts=rows, unread=unread_total(rows),
+                   partial=any('unread' not in row and not row.get('signed_out') for row in rows))
 
 
 @app.get('/combined')
@@ -605,7 +642,10 @@ def api_protected():
 def api_protected_update():
     body = _json_body()
     paths = _current_paths(body)
-    result = protected.set_protected(paths, body.get('value'), body.get('protected', True))
+    with state.mutation(paths.account):
+        if body.get('protected', True):
+            filters.check_protection_change(paths, body.get('value'))
+        result = protected.set_protected(paths, body.get('value'), body.get('protected', True))
     mailbox.clear_verify_cache(paths.account)
     return jsonify(result)
 
@@ -626,7 +666,8 @@ def _senders_request():
 @handle_errors
 def api_count():
     body, paths, senders, emails = _senders_request()
-    return jsonify(mailbox.count(paths, senders, emails, _validated_scope(body)))
+    return jsonify(mailbox.count(paths, senders, emails, _validated_scope(body),
+                                 action=body.get('action', 'delete'), label_id=body.get('label_id')))
 
 
 def _mutation_response(paths, kind, operation):
@@ -687,6 +728,7 @@ def api_delete():
 
     def operation(progress):
         try:
+            protected.reject_protected(paths, emails)
             result = mailbox.delete_senders(paths, senders, emails, scope, progress)
         except Exception as e:
             activity.record(paths, 'silme', kapsam=scope, gonderenler=emails, hata=str(e) or type(e).__name__)
@@ -708,14 +750,24 @@ def api_undo_info():
 @handle_errors
 def api_undo():
     paths = _current_paths()
+    expected = _json_body().get('id')
 
     def operation(progress):
+        if expected is not None:
+            history = mailbox.undo_history(paths)
+            if not history or history[0]['id'] != expected:
+                raise ValueError(t('job.lost'))
         result = mailbox.undo_last(paths, progress)
-        activity.record(paths, 'geri_alma', geri_alinan=result['restored'], bulunamayan=result['missing'],
+        activity.record(paths, 'geri_alma', action=result.get('action', 'delete'), geri_alinan=result['restored'], bulunamayan=result['missing'],
                         gonderenler=result['senders'])
         return result
 
     return _mutation_response(paths, 'undo', operation)
+
+
+@app.get('/detail')
+def sender_detail():
+    return render_template('detail.html')
 
 
 @app.route('/api/preview', methods=['POST'])
@@ -752,6 +804,33 @@ def api_unsubscribe():
     activity.record(paths, 'abonelik', onayli=confirm_one_click,
                     sonuclar={r['email']: r['status'] for r in results})
     return jsonify({'results': results})
+
+
+@app.route('/api/views', methods=['GET', 'POST'])
+@handle_errors
+def saved_views():
+    paths = _current_paths()
+    path = os.path.join(paths.root, 'saved_views.json')
+    if request.method == 'GET':
+        return jsonify(views=read_json(path, {}))
+    body = _json_body()
+    name, values = body.get('name'), body.get('values')
+    if not isinstance(name, str) or not name.strip() or len(name) > 80 or name in ('__proto__', 'constructor'):
+        raise ValueError(t('desk.name'))
+    with state.mutation(paths.account):
+        views = read_json(path, {})
+        if body.get('remove') is True:
+            views.pop(name, None)
+        elif isinstance(values, dict) and len(str(values)) < 4096 and (name in views or len(views) < 100):
+            views[name] = values
+        else:
+            raise ValueError(t('desk.saved'))
+        write_json(path, views)
+    return jsonify(views=views)
+
+
+from .actions import bp as actions_bp  # noqa: E402
+app.register_blueprint(actions_bp)
 
 
 def main():

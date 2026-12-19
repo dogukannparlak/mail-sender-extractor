@@ -13,7 +13,7 @@ function renderAccounts() {
   select.hidden = state.accounts.length === 0;
   $('accountLabel').hidden = select.hidden;
   $('removeAccountBtn').hidden = state.accounts.length === 0;
-  $('reauthBtn').hidden = !state.account;
+  $('reauthBtn').hidden = true;
   $('scanBtn').disabled = state.busy || !state.account;
   $('fullScanBtn').disabled = state.busy || !state.account;
   $('scanAllBtn').hidden = state.accounts.length < 2;
@@ -41,7 +41,11 @@ async function loadAccounts(preferred = null) {
 
 // Hesap değişince her şey sıfırlanır: seçim, önizlemeler, açık paneller başka hesaba aittir.
 async function switchAccount(account, publish = true) {
+  closePreview(true);
   state.account = account;
+  loadViews();
+  $('senders').replaceChildren();
+  stopVirtual();
   state.data = null;
   state.selected.clear();
   state.previewCache.clear();
@@ -148,10 +152,13 @@ async function removeAccount() {
 
 async function refreshSummary() {
   try {
-    const { accounts, unread } = await api('/api/mail-summary');
+    const { accounts, unread, partial } = await api('/api/mail-summary');
     const box = $('mailSummary');
+    renderSidebar(accounts);
+    $('reauthBtn').hidden = !accounts.some(a => a.account === state.account && a.reauth);
     box.hidden = !accounts.length;
     box.replaceChildren(el('strong', {}, unread != null ? t('summary.unread', { count: unread }) : t('summary.unknown')));
+    if (partial && unread != null) box.append(el('span', { class: 'session-error' }, t('desk.partial')));
     for (const a of accounts) {
       const message = a.signed_out ? t('summary.out') : a.reauth ? t('summary.reauth') :
         a.error || (a.unknown ? t('summary.unchecked') : '');

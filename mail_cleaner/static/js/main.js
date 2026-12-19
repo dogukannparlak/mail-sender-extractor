@@ -9,7 +9,7 @@ $('cancelScanBtn').addEventListener('click', cancelScan);
 $('deleteBtn').addEventListener('click', deleteSelected);
 $('unsubBtn').addEventListener('click', unsubscribeSelected);
 $('trashUnsubBtn').addEventListener('click', () => deleteSenders(exitedSenders()));
-$('undoBtn').addEventListener('click', undoLastDelete);
+$('undoBtn').addEventListener('click', showHistory);
 
 $('searchInput').addEventListener('input', e => {
   state.searchText = e.target.value.trim().toLocaleLowerCase(window.LANG);
@@ -51,6 +51,7 @@ $('sortSelect').addEventListener('change', e => {
 // Kapsam değişince önizlemeler yeni kapsamla yeniden yüklensin; açık paneller açık kalır.
 $('scopeSelect').addEventListener('change', e => {
   state.scope = e.target.value;
+  closePreview(true);
   state.previewCache.clear();
   if (state.data) render();
 });
@@ -58,10 +59,11 @@ $('scopeSelect').addEventListener('change', e => {
 // Yalnız ekranda görünen (ve korunmayan) satırları seçer ya da bırakır.
 $('selectAll').addEventListener('change', e => {
   const checked = e.target.checked;
-  visibleCheckboxes().forEach(cb => {
-    cb.rowMembers.forEach(m => checked ? state.selected.add(m.gonderen) : state.selected.delete(m.gonderen));
-    syncRowCheckbox(cb);
-  });
+  for (const m of eligibleRows()) {
+    if (checked) state.selected.add(m.gonderen);
+    else state.selected.delete(m.gonderen);
+  }
+  visibleCheckboxes().forEach(syncRowCheckbox);
   updateSelection();
 });
 
@@ -93,7 +95,10 @@ async function scanFromMenuBar() {
   return true;
 }
 
-loadAccounts().then(async () => { if (!await scanFromMenuBar()) await checkOnOpen(); })
+loadAccounts().then(async () => {
+  if (location.hash === '#add') { history.replaceState(null, '', '/'); addAccount(); }
+  else if (!await scanFromMenuBar()) await checkOnOpen();
+})
   .catch(err => notifyError(t('account.load_failed'), err));
 
 const header = document.querySelector('header');

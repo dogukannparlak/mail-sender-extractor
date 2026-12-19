@@ -37,7 +37,7 @@ set -- --noconfirm --clean --windowed --specpath build \
   --add-data "$ROOT/mail_cleaner/locales:mail_cleaner/locales" \
   --add-data "$ROOT/doc:doc" \
   --add-data "$ROOT/doc-tr:doc-tr" \
-  --hidden-import ServiceManagement \
+  --hidden-import Security --hidden-import ServiceManagement \
   packaging/macos/entry.py
 [ -n "$ICON_FILE" ] && set -- --icon "$ICON_FILE" "$@"
 "$VENV/bin/pyinstaller" "$@"

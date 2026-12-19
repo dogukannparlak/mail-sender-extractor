@@ -11,7 +11,7 @@ from mail_cleaner.demo import DemoMailbox
 def test_cached_labels_and_attachments_use_only_ids(fake_service_factory, tmp_path):
     cache = {str(i): [f'{i}@example.org', '', 'spam', i in (3, 4), 0, ''] for i in range(6)}
     labels = {'CATEGORY_PROMOTIONS': '01', 'CATEGORY_SOCIAL': '2', 'CATEGORY_FORUMS': '3',
-              'CATEGORY_UPDATES': '14', 'SPAM': '0'}
+              'CATEGORY_UPDATES': '14', 'SPAM': '0', 'UNREAD': '12'}
 
     def listing(kwargs):
         ids = '012345'

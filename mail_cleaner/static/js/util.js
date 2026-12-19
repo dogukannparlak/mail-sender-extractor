@@ -44,7 +44,7 @@ async function api(url, payload) {
   };
   let res;
   try {
-    res = await fetch(url, options);
+    res = await localRequest(url, options);
   } catch (err) {
     throw new ApiError(t('api.unreachable'), 0, null);
   }

@@ -103,8 +103,12 @@ def record_check(account, started=None, **values):
     with lock:
         if started and checks.get(account, {}).get('checked_at', 0) > started:
             return
-        checks[account] = {'account': account, 'error': None,
-                           'checked_at': time.time(), **values}
+        now = time.time()
+        success = checks.get(account, {}).get('last_success')
+        if 'unread' in values and not values.get('error'):
+            success = now
+        checks[account] = {'account': account, 'error': None, 'last_success': success,
+                           'checked_at': now, **values}
 
 
 def forget_check(account):

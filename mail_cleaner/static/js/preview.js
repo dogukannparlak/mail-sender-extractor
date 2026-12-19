@@ -84,6 +84,7 @@ function createMemberItem(m, groupPanel) {
 }
 
 async function loadPreviewInto(panel, sender) {
+  const owner = state.account;
   const cacheKey = `${state.scope}|${sender}`;
   if (state.previewCache.has(cacheKey)) {
     renderPreviews(panel, state.previewCache.get(cacheKey));
@@ -92,6 +93,7 @@ async function loadPreviewInto(panel, sender) {
   panel.replaceChildren(el('div', { class: 'muted' }, t('common.loading')));
   try {
     const body = await api('/api/preview', { sender, scope: state.scope });
+    if (owner !== state.account || cacheKey !== state.scope + '|' + sender) return;
     state.previewCache.set(cacheKey, body.previews);
     renderPreviews(panel, body.previews);
   } catch (err) {

@@ -2,11 +2,30 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/multiselect.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
 {% endblock %}
 {% block body %}
 {% from '_icons.html' import icon %}
+<aside id="sidebar">
+  <h2>{{ t('desk.accounts') }}</h2>
+  <a class="log-link" id="combinedLink" href="/combined" hidden>{{ t('summary.all') }}</a>
+  <div id="accountRows"></div>
+  <h2>{{ t('nav.pages') }}</h2>
+  <nav class="header-links" aria-label="{{ t('nav.pages') }}">
+  <a href="/subscriptions" target="_blank" rel="noopener" class="log-link" data-page="subscriptions">{{ icon('subscription') }}{{ t('nav.subscriptions') }}</a>
+  <a href="/notifications" target="_blank" rel="noopener" class="log-link" id="notifLink" data-page="notifications">{{ icon('notification') }}{{ t('nav.notifications') }}<span class="count-badge" id="notifCount" hidden></span></a>
+  <a href="/activity-log" target="_blank" rel="noopener" class="log-link" data-page="activity-log">{{ icon('log') }}{{ t('nav.activity_log') }}</a>
+  <a href="/settings" class="log-link" data-page="settings">{{ icon('settings') }}{{ t('nav.settings') }}</a>
+  <a href="/help" class="log-link">{{ icon('help') }}{{ t('nav.help') }}</a>
+  <a href="/insights" class="log-link">{{ icon('log') }}{{ t('desk.insights') }}</a>
+  <button class="log-link link-btn" id="filtersBtn">{{ icon('subscription') }}{{ t('desk.filters') }}</button>
+  <button class="log-link link-btn" id="historyBtn">{{ icon('back') }}{{ t('desk.history') }}</button>
+  </nav>
+</aside>
 <header>
+
   <div class="header-row">
+  <button class="small-btn" id="sideToggle" aria-label="{{ t('desk.sidebar') }}" aria-controls="sidebar"><svg width="17" height="15" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="16" height="14" rx="3"/><path d="M7 1v14"/></svg></button>
   <h1>{{ t('app.name') }}{% if demo %} <span class="demo-badge" title="{{ t('app.demo_badge_title') }}">DEMO</span>{% endif %}</h1>
   <div class="account-bar">
     <label for="accountSelect" id="accountLabel" hidden>{{ t('account.label') }}</label>
@@ -15,20 +34,12 @@
     <button id="reauthBtn" type="button" class="small-btn" hidden title="{{ t('account.reauth_title') }}">{{ t('account.reauth') }}</button>
     <button id="removeAccountBtn" type="button" class="small-btn" hidden>{{ t('account.remove') }}</button>
   </div>
-  <a class="log-link" id="combinedLink" href="/combined" hidden>{{ t('summary.all') }}</a>
   <span class="summary" id="grandTotal"></span>
   <label class="language-pick" title="{{ t('lang.label') }}">{{ icon('language') }}<select id="languageSelect" aria-label="{{ t('lang.label') }}">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
   </div>
   <div class="header-row">
-  <nav class="header-links" aria-label="{{ t('nav.pages') }}">
-  <a href="/subscriptions" target="_blank" rel="noopener" class="log-link" data-page="subscriptions">{{ icon('subscription') }}{{ t('nav.subscriptions') }}</a>
-  <a href="/notifications" target="_blank" rel="noopener" class="log-link" id="notifLink" data-page="notifications">{{ icon('notification') }}{{ t('nav.notifications') }}<span class="count-badge" id="notifCount" hidden></span></a>
-  <a href="/activity-log" target="_blank" rel="noopener" class="log-link" data-page="activity-log">{{ icon('log') }}{{ t('nav.activity_log') }}</a>
-  <a href="/settings" class="log-link" data-page="settings">{{ icon('settings') }}{{ t('nav.settings') }}</a>
-  <a href="/help" class="log-link">{{ icon('help') }}{{ t('nav.help') }}</a>
-  {% if in_app %}<button type="button" class="log-link link-btn" onclick="openInBrowser()" title="{{ t('nav.open_browser_title') }}">{{ icon('browser') }}{{ t('nav.open_browser') }}</button>{% endif %}
-  </nav>
   <div class="scan-actions">
+  <button id="previewToggle" class="secondary-btn" aria-controls="reader">{{ t('desk.preview') }}</button>
   <button id="scanBtn" type="button" disabled>{{ t('scan.start') }}</button>
   <button id="fullScanBtn" class="secondary-btn" type="button" disabled
           title="{{ t('scan.full_title') }}">{{ t('scan.full') }}</button>
@@ -40,8 +51,13 @@
           title="{{ t('scan.check_title') }}">{{ t('scan.check') }}</button>
   <button id="cancelScanBtn" class="secondary-btn danger-btn" type="button" hidden>{{ t('scan.cancel') }}</button>
   </div>
+  <button id="paletteBtn" class="small-btn" title="{{ t('desk.commands') }}">⌘ K</button>
   </div>
 </header>
+<aside id="reader" hidden>
+  <div class="reader-heading"><strong>{{ t('desk.preview') }}</strong><button id="detach" class="small-btn" title="{{ t('desk.panel') }}" disabled>↗</button><button id="closeReader" class="small-btn" aria-label="{{ t('desk.close') }}">×</button></div>
+  <div id="readerBody">{{ t('desk.choose') }}</div>
+</aside>
 
 <main{% if check_on_open %} data-check-on-open="1"{% endif %}>
   <div id="mailSummary" role="status" hidden></div>
@@ -101,6 +117,8 @@
       <select id="sortSelect">
         <option value="count_desc">{{ t('sort.count_desc') }}</option>
         <option value="count_asc">{{ t('sort.count_asc') }}</option>
+        <option value="size_desc">{{ t('desk.size_down') }}</option>
+        <option value="size_asc">{{ t('desk.size_up') }}</option>
         <option value="last_desc">{{ t('sort.last_desc') }}</option>
         <option value="last_asc">{{ t('sort.last_asc') }}</option>
         <option value="name_asc">{{ t('sort.name_asc') }}</option>
@@ -109,6 +127,15 @@
         <option value="members_asc" data-domain-only hidden disabled>{{ t('sort.members_asc') }}</option>
       </select>
     </span>
+    <select id="smart" aria-label="{{ t('desk.smart') }}">
+      <option value="">{{ t('desk.smart') }}</option>
+      <option value="large">{{ t('desk.large') }}</option>
+      <option value="old">{{ t('desk.old') }}</option>
+    </select>
+    <select id="saved" aria-label="{{ t('desk.saved') }}"></select>
+    <button class="small-btn" id="saveView" title="{{ t('desk.save') }}" aria-label="{{ t('desk.save') }}">+</button>
+    <button class="small-btn" id="dropView" hidden>{{ t('desk.remove') }}</button>
+    <button class="small-btn" id="resetView" title="{{ t('desk.reset') }}" aria-label="{{ t('desk.reset') }}">↺</button>
   </div>
 
   <div id="senders"><p class="empty-state">{{ t('common.loading') }}</p></div>
@@ -120,13 +147,21 @@
     <option value="inbox"{% if default_scope == 'inbox' %} selected{% endif %}>{{ t('scope.inbox') }}</option>
     <option value="all"{% if default_scope == 'all' %} selected{% endif %}>{{ t('scope.all') }}</option>
   </select>
-  <button id="unsubBtn" type="button" disabled aria-describedby="selectedInfo">{{ t('action.unsubscribe_selected') }}</button>
+  <button id="actionsBtn" class="secondary-btn" disabled>{{ t('desk.actions') }} ▴</button>
+  <button id="unsubBtn"  type="button" disabled aria-describedby="selectedInfo">{{ t('action.unsubscribe_selected') }}</button>
   <button id="deleteBtn" type="button" disabled aria-describedby="selectedInfo">{{ t('action.trash_selected') }}</button>
   <button id="trashUnsubBtn" class="secondary-btn" type="button" disabled>{{ t('unsub.trash_button', count=0) }}</button>
   <button id="undoBtn" class="secondary-btn" type="button" hidden>{{ t('action.undo') }}</button>
 </div>
 
-<dialog id="addAccountDialog" aria-labelledby="addAccountTitle">
+<dialog id="choices" aria-labelledby="choiceTitle">
+  <form method="dialog"><div class="dialog-body">
+    <h2 id="choiceTitle"></h2>
+    <div id="choiceContent"></div>
+  </div><div class="dialog-actions"><button class="secondary-btn" value="cancel" formnovalidate>{{ t('common.cancel') }}</button>
+  <button value="ok" id="choiceOk">{{ t('desk.continue') }}</button></div></form>
+</dialog>
+<dialog id="addAccountDialog"  aria-labelledby="addAccountTitle">
   <form method="dialog">
     <div class="dialog-body">
       <h2 id="addAccountTitle">{{ t('account.dialog_title') }}</h2>
@@ -171,5 +206,8 @@
 <script src="{{ url_for('static', filename='js/delete.js') }}"></script>
 <script src="{{ url_for('static', filename='js/accounts.js') }}"></script>
 <script src="{{ url_for('static', filename='js/scan.js') }}"></script>
+{% for script in ['virtual','workspace','actions'] %}
+<script src="{{ url_for('static', filename='js/' ~ script ~ '.js') }}"></script>
+{% endfor %}
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 {% endblock %}

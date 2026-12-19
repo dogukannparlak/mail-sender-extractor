@@ -5,12 +5,13 @@ Günlük yazılamazsa asıl işlem bozulmasın diye hatalar yutulur. Her hesabı
 import json
 import threading
 import time
+from datetime import date, timedelta
 
 _lock = threading.Lock()
 
 
-def record(paths, action, **details):
-    line = json.dumps({'zaman': time.time(), 'hesap': paths.account, 'islem': action, **details},
+def record(paths, event, **details):
+    line = json.dumps({'zaman': time.time(), 'hesap': paths.account, 'islem': event, **details},
                       ensure_ascii=False)
     try:
         with _lock, open(paths.log, 'a', encoding='utf-8') as f:
@@ -64,7 +65,8 @@ def monthly_summary(paths, exit_times=(), limit=12):
             continue
         if event.get('islem') == 'silme' and isinstance(event.get('toplam'), int):
             bucket(when)['tasinan'] += event['toplam']
-        elif event.get('islem') == 'geri_alma' and isinstance(event.get('geri_alinan'), int):
+        elif (event.get('islem') == 'geri_alma' and event.get('action', 'delete') == 'delete'
+              and isinstance(event.get('geri_alinan'), int)):
             bucket(when)['geri_alinan'] += event['geri_alinan']
     for when in exit_times:
         if isinstance(when, (int, float)):
@@ -75,3 +77,50 @@ def monthly_summary(paths, exit_times=(), limit=12):
         net = max(0, counts['tasinan'] - counts['geri_alinan'])
         result.append({'yil': year, 'ay': month, 'temizlenen': net, **counts})
     return result
+
+
+def weekly_summary(paths, arrival_times=(), limit=12, now=None):
+    """Yerel haftalara göre taramada gözlemlenen gelişler ve yapılan işlemler."""
+    today = date.fromtimestamp(time.time() if now is None else now)
+    current_monday = today - timedelta(days=today.weekday())
+    weeks = {
+        current_monday - timedelta(weeks=offset):
+            {'gelen': 0, 'temizlenen': 0, 'arsivlenen': 0, 'geri_alinan': 0, 'arsiv_geri_alinan': 0}
+        for offset in range(limit)
+    }
+
+    def bucket(timestamp):
+        if not isinstance(timestamp, (int, float)):
+            return None
+        try:
+            day = date.fromtimestamp(timestamp)
+        except (ValueError, OverflowError, OSError):
+            return None
+        return weeks.get(day - timedelta(days=day.weekday()))
+
+    for timestamp in arrival_times:
+        counts = bucket(timestamp)
+        if counts is not None:
+            counts['gelen'] += 1
+
+    for event in _read(paths):
+        if event.get('hata') or event.get('iptal'):
+            continue
+        counts = bucket(event.get('zaman'))
+        if counts is None:
+            continue
+        action = event.get('islem')
+        if action == 'silme' and isinstance(event.get('toplam'), int):
+            counts['temizlenen'] += event['toplam']
+        elif action == 'arsiv' and isinstance(event.get('toplam'), int):
+            counts['arsivlenen'] += event['toplam']
+        elif (action == 'geri_alma' and event.get('action', 'delete') == 'delete'
+              and isinstance(event.get('geri_alinan'), int)):
+            counts['geri_alinan'] += event['geri_alinan']
+        elif ((action == 'geri_alma' and event.get('action') == 'archive'
+               or action == 'geri_alma_diger' and event.get('posta_islemi') == 'archive')
+              and isinstance(event.get('geri_alinan'), int)):
+            counts['arsiv_geri_alinan'] += event['geri_alinan']
+
+    return [{'baslangic': monday, 'bitis': monday + timedelta(days=6), **counts}
+            for monday, counts in weeks.items()]

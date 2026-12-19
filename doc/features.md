@@ -22,7 +22,7 @@
   the server refuses to trash or unsubscribe them.
 - **Delete with the real count:** choose *inbox only* or *all mail* (archive and spam included); the confirm dialog shows how many
   messages will actually move to Trash.
-- **Undo:** the last delete can be undone. Messages come back with their original inbox, unread and spam state, so archived mail
+- **Undo:** the last five mail actions can be undone in reverse order per account. Messages come back with their original inbox, unread and spam state, so archived mail
   doesn't land in the inbox.
 - **Unsubscribe only where there is a link:** the *Unsubscribe* button appears only for senders whose unsubscribe link
   (`List-Unsubscribe`, `https` or `mailto:`) could be read. One-click unsubscribe (RFC 8058) is only sent after you confirm the list of
@@ -62,3 +62,11 @@ Besides the main page (`/`), the app has three pages that show **one account at 
 A sender is marked "unsubscribed" automatically after a confirmed one-click unsubscribe, or by hand with **I unsubscribed**. Whether
 the unsubscribe really worked is only certain when no new mail comes afterwards: the app counts mail that arrived after the mark and
 warns again whenever more has arrived since the last warning.
+
+## Workspace and account data
+
+- Use ⌘F or / to search, X to toggle selection, Delete for the Trash confirmation, ⌘K for commands and ⌘, for settings. In the desktop app, Pages opens a read-only sender window or the current page in a browser while the app is running.
+- Quick scans reuse saved headers. A full scan fills missing size estimates. Saved searches and smart lists select senders. Review the message count and scope before applying an action to these senders.
+- Gmail filters affect future mail, require separate consent and are managed per account. Remove app-created rules before adding protection. A Gmail filter can match more than an exact sender address.
+- Settings can copy old tokens to macOS Keychain. Deleting the original file requires a separate confirmation. Backups contain private mail metadata and OAuth client settings. Restoration skips existing files and requires sign-in for restored accounts.
+- Check for updates from the app menu. Open a release disk image, then select its signed app with Install Signed Update. The installed and incoming bundles must share an Apple team and identifier. Restore Previous Version uses the local backup.

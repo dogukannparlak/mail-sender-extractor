@@ -9,7 +9,7 @@ function show(text, error = false) {
 async function post(url, payload = {}) {
   let res;
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    res = await localRequest(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   } catch (err) {
     throw new Error(t('api.unreachable'));
   }
@@ -60,7 +60,7 @@ if (loginItem) {
     note.hidden = !r.note;
     note.textContent = r.note || '';
   };
-  fetch('/api/login-item').then(r => r.json()).then(showState).catch(() => {});
+  localRequest('/api/login-item').then(r => r.json()).then(showState).catch(() => {});
   loginItem.addEventListener('change', () => run(async () => {
     const enabled = loginItem.checked;
     try {
@@ -71,3 +71,41 @@ if (loginItem) {
     }
   }));
 }
+
+async function credentials() {
+  const response = await localRequest('/api/data/keychain');
+  if (!response.ok) throw new Error(t('err.unexpected'));
+  const data = await response.json();
+  document.getElementById('credentials').replaceChildren(...data.accounts.map(item => {
+    const row = document.createElement('p');
+    const label = item.status === 'keychain' ? t('data.chain') : item.status === 'file' ? t('data.file') : t('summary.out');
+    row.textContent = item.account + ' · ' + label + ' ';
+    if (data.available && !item.external && (item.status === 'file' || item.legacy_kept)) {
+      const button = document.createElement('button');
+      button.textContent = item.legacy_kept ? t('data.clean') : t('data.move');
+      button.onclick = () => run(async () => {
+        if (!confirm(item.account + ' · ' + button.textContent + '?')) return;
+        button.disabled = true;
+        try {
+          await post('/api/data/keychain',{account:item.account,confirmed:true,keep_legacy:!item.legacy_kept});
+          await credentials();
+        } finally { button.disabled = false; }
+      });
+      row.append(button);
+    }
+    return row;
+  }));
+}
+run(credentials);
+document.getElementById('restoreForm').onsubmit = e => {
+  e.preventDefault();
+  if (!confirm(t('data.confirm'))) return;
+  run(async () => {
+    const res = await localRequest('/api/data/restore',{method:'POST',body:new FormData(e.target)});
+    const result = await res.json();
+    if (!res.ok) throw new Error(result.error || t('err.unexpected'));
+    show(t('data.result',result));
+    noticeBox.scrollIntoView();
+    await credentials();
+  });
+};

@@ -232,16 +232,14 @@ class TestFindUnsubscribeInfo:
                 }
             },
         )
-        ok_response = MagicMock(ok=True, is_redirect=False)
-        post_mock = MagicMock(return_value=ok_response)
-        monkeypatch.setattr(requests, 'post', post_mock)
+        post_mock = MagicMock(return_value=True)
+        monkeypatch.setattr(unsubscribe, '_post_one_click', post_mock)
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
         assert result == {'status': 'done', 'url': 'https://example.com/unsub'}
         post_mock.assert_called_once_with(
-            'https://example.com/unsub', data={'List-Unsubscribe': 'One-Click'},
-            timeout=10, allow_redirects=False,
+            'https://example.com/unsub', '93.184.215.14',
         )
 
     def test_one_click_is_not_posted_to_private_network(self, fake_service_factory, monkeypatch):
@@ -261,7 +259,7 @@ class TestFindUnsubscribeInfo:
         )
         monkeypatch.setattr(unsubscribe, '_resolve_host', lambda hostname: {'192.168.1.1'})
         post_mock = MagicMock()
-        monkeypatch.setattr(requests, 'post', post_mock)
+        monkeypatch.setattr(unsubscribe, '_post_one_click', post_mock)
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
@@ -283,7 +281,7 @@ class TestFindUnsubscribeInfo:
                 }
             },
         )
-        monkeypatch.setattr(requests, 'post', MagicMock(return_value=MagicMock(ok=True, is_redirect=True)))
+        monkeypatch.setattr(unsubscribe, '_post_one_click', MagicMock(return_value=False))
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
@@ -304,7 +302,7 @@ class TestFindUnsubscribeInfo:
                 }
             },
         )
-        monkeypatch.setattr(requests, 'post', MagicMock(return_value=MagicMock(ok=False)))
+        monkeypatch.setattr(unsubscribe, '_post_one_click', MagicMock(return_value=False))
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
@@ -325,7 +323,7 @@ class TestFindUnsubscribeInfo:
                 }
             },
         )
-        monkeypatch.setattr(requests, 'post', MagicMock(side_effect=requests.RequestException('boom')))
+        monkeypatch.setattr(unsubscribe, '_post_one_click', MagicMock(side_effect=requests.RequestException('boom')))
 
         result = find_unsubscribe_info(service, 'x@example.com', confirm_one_click=True)
 
@@ -762,7 +760,7 @@ class TestOneClickConfirmation:
 
     def test_no_post_is_sent_without_confirmation(self, client, monkeypatch, fake_service_factory, public_dns):
         post_mock = MagicMock()
-        monkeypatch.setattr(unsubscribe.requests, 'post', post_mock)
+        monkeypatch.setattr(unsubscribe, '_post_one_click', post_mock)
         service = self._service(fake_service_factory)
         monkeypatch.setattr(accounts, 'get_service', lambda *_: service)
 
@@ -774,7 +772,7 @@ class TestOneClickConfirmation:
     @pytest.mark.parametrize('flag', ['true', 1, 'yes'])
     def test_only_boolean_true_confirms(self, client, monkeypatch, fake_service_factory, public_dns, flag):
         post_mock = MagicMock()
-        monkeypatch.setattr(unsubscribe.requests, 'post', post_mock)
+        monkeypatch.setattr(unsubscribe, '_post_one_click', post_mock)
         service = self._service(fake_service_factory)
         monkeypatch.setattr(accounts, 'get_service', lambda *_: service)
 
@@ -783,8 +781,8 @@ class TestOneClickConfirmation:
         post_mock.assert_not_called()
 
     def test_confirmed_request_posts_once(self, client, monkeypatch, fake_service_factory, public_dns):
-        post_mock = MagicMock(return_value=MagicMock(ok=True, is_redirect=False))
-        monkeypatch.setattr(unsubscribe.requests, 'post', post_mock)
+        post_mock = MagicMock(return_value=True)
+        monkeypatch.setattr(unsubscribe, '_post_one_click', post_mock)
         service = self._service(fake_service_factory)
         monkeypatch.setattr(accounts, 'get_service', lambda *_: service)
 
@@ -794,7 +792,7 @@ class TestOneClickConfirmation:
         assert resp.get_json()['results'][0]['status'] == 'done'
 
     def test_shown_link_survives_reload_until_unsubscribed(self, client, monkeypatch, fake_service_factory, public_dns):
-        monkeypatch.setattr(unsubscribe.requests, 'post', MagicMock(return_value=MagicMock(ok=True, is_redirect=False)))
+        monkeypatch.setattr(unsubscribe, '_post_one_click', MagicMock(return_value=True))
         monkeypatch.setattr(accounts, 'get_service', lambda *_: self._service(fake_service_factory))
         from mail_cleaner import subscriptions
 
@@ -1018,7 +1016,7 @@ class TestHostCheck:
         monkeypatch.setattr(accounts, 'save_to_csv', MagicMock())
 
         resp = client.post('/api/scan', headers={
-            'Origin': 'http://localhost:5050', 'Sec-Fetch-Site': 'same-origin',
+            'Origin': 'http://localhost', 'Sec-Fetch-Site': 'same-origin',
         })
 
         assert resp.status_code == 202

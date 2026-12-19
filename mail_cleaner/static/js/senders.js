@@ -11,6 +11,8 @@ function mailsPerWeek(g) {
 }
 
 function passesFilters(g) {
+  if (state.smart === 'large' && !g.buyuk_mail) return false;
+  if (state.smart === 'old' && !g.eski_okunmamis) return false;
   if (state.categoryFilters.length && !state.categoryFilters.includes(g.kategori)) return false;
   if (state.quietMonths && (!g.son_mail || Date.now() - g.son_mail < state.quietMonths * MONTH_MS)) return false;
   if (state.minPerWeek && !(mailsPerWeek(g) >= state.minPerWeek)) return false;
@@ -54,7 +56,16 @@ function withDate(text, ms) {
 
 function sortedRows() {
   const rows = buildRows();
+  for (const row of rows) {
+    const known = row.members.filter(g => Number.isFinite(g.boyut_bayt) && g.boyutu_bilinen);
+    row.bytes = known.length ? known.reduce((n, g) => n + g.boyut_bayt, 0) : null;
+    row.partial = known.reduce((n, g) => n + g.boyutu_bilinen, 0) !== row.count;
+  }
   rows.sort((a, b) => {
+    if (state.sortMode.startsWith('size_')) {
+      if (a.bytes == null || b.bytes == null) return Number(a.bytes == null) - Number(b.bytes == null);
+      return (a.bytes - b.bytes) * (state.sortMode === 'size_asc' ? 1 : -1);
+    }
     if (state.sortMode === 'name_asc') return a.label.localeCompare(b.label, window.LANG);
     if (state.sortMode === 'name_desc') return b.label.localeCompare(a.label, window.LANG);
     if (state.sortMode === 'last_desc') return b.last - a.last;
@@ -79,8 +90,10 @@ function setData(body) {
 }
 
 async function load() {
+  const owner = state.account;
   try {
     const [senders, protectedList] = await Promise.all([api('/api/senders'), api('/api/protected')]);
+    if (owner !== state.account) return;
     state.protectedList = protectedList;
     setData(senders);
   } catch (err) {
@@ -106,6 +119,8 @@ function restoreFocus(focus) {
 
 function render() {
   const focus = rememberFocus();
+  state.virtualFocus = focus;
+  stopVirtual();
   const data = state.data;
   $('grandTotal').textContent = t('list.total', { mails: tn('unit.mail', data.toplam_mail_sayisi), senders: tn('unit.sender', data.gonderenler.length) });
   // Kategori ve abonelik bilgisi yalnız yeni taramada toplanır; eski kayıtta filtreleri gösterme.
@@ -133,7 +148,8 @@ function render() {
     return;
   }
 
-  container.replaceChildren(el('div', { class: 'sender-list' }, rows.map(createRow)));
+  if (rows.length > 400) virtualList(container, rows);
+  else container.replaceChildren(el('div', { class: 'sender-list' }, rows.map(createRow)));
   updateSelection();
   restoreFocus(focus);
 }
@@ -164,7 +180,7 @@ function createRow(rowData) {
     type: 'button', class: 'small-btn', 'data-role': 'preview',
     'aria-expanded': 'false', 'aria-controls': panel.id,
     'aria-label': t(single ? 'row.preview_aria' : 'row.show_addresses_aria', { name: rowData.label }),
-    onclick: () => togglePanel(rowData, panel, previewBtn),
+    onclick: () => single && wideReader.matches ? previewSender(g) : togglePanel(rowData, panel, previewBtn),
   }, single ? t('row.preview') : t('row.addresses'));
 
   const copyText = single ? g.gonderen : domainOf(g.gonderen);
@@ -204,6 +220,13 @@ function createRow(rowData) {
     el('span', { class: 'sender-count', 'aria-label': tn('unit.mail', rowData.count) }, rowData.count),
     el('div', { class: 'row-actions' }, previewBtn, copyBtn, lockBtn, unsubBtn, unsubResult),
   );
+  const info = row.querySelector('.sender-info');
+  const size = rowData.bytes == null ? '—' : (rowData.partial ? '≥ ' : '') + (rowData.bytes / 1e6).toFixed(2) + ' MB';
+  row.querySelector('.sender-count').append(el('small', { title: t('desk.size') }, size));
+  if (single) {
+    info.addEventListener('click', () => previewBtn.click());
+    if (state.reader?.gonderen === g.gonderen) row.classList.add('reading');
+  }
   syncRowCheckbox(checkbox);
 
   if (state.openPanels.has(rowData.key)) togglePanel(rowData, panel, previewBtn, true);
@@ -217,6 +240,9 @@ function syncRowCheckbox(checkbox) {
 }
 
 function clearFilters() {
+  state.smart = $('smart').value = '';
+  $('saved').value = '';
+  $('dropView').hidden = true;
   state.searchText = '';
   state.categoryFilters = [];
   state.linkFilter = '';

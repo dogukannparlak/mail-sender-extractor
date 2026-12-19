@@ -103,7 +103,7 @@ if (recoverBtn) recoverBtn.addEventListener('click', async () => {
   recoverBtn.disabled = true;
   recoverBtn.textContent = {{ t('subs.recovering') | tojson }};
   try {
-    const resp = await fetch('/api/subscriptions/recover', {
+    const resp = await localRequest('/api/subscriptions/recover', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ account: recoverBtn.dataset.account }),
     });
@@ -142,7 +142,7 @@ document.addEventListener('click', async (event) => {
   const unsubscribed = button.dataset.unsubscribed === 'true';
   button.disabled = true;
   try {
-    const resp = await fetch('/api/subscriptions/mark', {
+    const resp = await localRequest('/api/subscriptions/mark', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ account: button.dataset.account, sender: button.dataset.sender, unsubscribed }),
