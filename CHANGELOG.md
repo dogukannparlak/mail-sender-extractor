@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
 ### Added
 - The shared sidebar now includes Home, refreshes local account counts and keeps keyboard focus inside the open drawer on narrow screens.
 - Scan results include accounts that failed to start. Retry failed scans without rescanning successful accounts.
