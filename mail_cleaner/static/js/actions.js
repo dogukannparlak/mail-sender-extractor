@@ -48,7 +48,7 @@ function applyAction(action) {
     });
     if (!ok) return;
     try {
-      const result = await pollMutation(await api('/api/action',{...request,background:true}));
+      const result = await pollMutation(await api('/api/action',{...request,confirm_token:count.confirm_token ?? '',background:true}));
       state.selected.clear();
       notify(t('desk.changed',{count:result.total_changed}),{action:{label:t('desk.undo'),onclick:showHistory}});
     } finally {

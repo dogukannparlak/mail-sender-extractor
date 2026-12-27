@@ -119,11 +119,35 @@ def verified_message_ids(service, paths, email, scope, scan_ids=None, protected_
     return ids, len(candidates) - len(ids)
 
 
+_confirmations = {}
+_confirm_lock = threading.Lock()
+CONFIRM_SECONDS = 600
+
+
+def _expire_confirmations():
+    cutoff = time.monotonic() - CONFIRM_SECONDS
+    for token in [k for k, record in _confirmations.items() if record[0] <= cutoff]:
+        del _confirmations[token]
+
+
+def _consume_confirmation(token, paths, emails, scope, action, label_id):
+    if token is None:  # Legacy callers without a count step
+        return None
+    with _confirm_lock:
+        _expire_confirmations()
+        record = _confirmations.get(token) if isinstance(token, str) else None
+        if not record or record[1] != (paths.account, tuple(emails), scope, action, label_id):
+            raise ValueError(t('err.confirm_invalid'))
+        del _confirmations[token]
+        return record[2]
+
+
 def count(paths, senders, emails, scope, action='delete', label_id=None):
-    """Silme onayında gösterilecek gerçek eşleşme sayısı (taramadaki sayı yalnız gelen kutusu)."""
+    """Onayda gösterilen ileti kümesini işlem için sabitle."""
     service = accounts.get_service(paths.account)
     if action != 'delete':
         add, remove = action_labels(service, action, label_id)
+    snapshot = []
     details = []
     protected_skipped = set()
     seen = set()
@@ -135,8 +159,14 @@ def count(paths, senders, emails, scope, action='delete', label_id=None):
             ids = list(candidates)
         ids = [i for i in ids if i not in seen]
         seen.update(ids)
+        snapshot.append(({i: candidates[i] for i in ids} if action != 'delete' else ids, skipped))
         details.append({'sender': sender, 'email': email, 'count': len(ids), 'skipped': skipped})
-    return {'account': paths.account, 'scope': scope,
+    token = uuid.uuid4().hex
+    with _confirm_lock:
+        _expire_confirmations()
+        key = (paths.account, tuple(emails), scope, action, label_id)
+        _confirmations[token] = (time.monotonic(), key, snapshot)
+    return {'account': paths.account, 'scope': scope, 'confirm_token': token,
             'total': sum(d['count'] for d in details), 'details': details, 'protected': sorted(protected_skipped)}
 
 
@@ -225,7 +255,8 @@ def undo_history(paths):
             for record in _history_records(paths)]
 
 
-def modify_senders(paths, senders, emails, scope, action, label_id=None, progress=None):
+def modify_senders(paths, senders, emails, scope, action, label_id=None, progress=None, confirm_token=None):
+    snapshot = _consume_confirmation(confirm_token, paths, emails, scope, action, label_id)
     reject_protected(paths, emails)
     service = accounts.get_service(paths.account)
     add, remove = action_labels(service, action, label_id)
@@ -238,7 +269,8 @@ def modify_senders(paths, senders, emails, scope, action, label_id=None, progres
         progress(0, len(senders))
     try:
         for index, (sender, email) in enumerate(zip(senders, emails), 1):
-            candidates, skipped = action_candidates(service, paths, email, scope, add, remove)
+            candidates, skipped = (snapshot[index - 1] if snapshot is not None else
+                                   action_candidates(service, paths, email, scope, add, remove))
             candidates = {i: labels for i, labels in candidates.items() if i not in seen}
             ids = list(candidates)
             seen.update(ids)
@@ -262,9 +294,9 @@ def modify_senders(paths, senders, emails, scope, action, label_id=None, progres
             'total_changed': sum(r['changed'] for r in results), 'details': results}
 
 
-def _trash_sender(service, paths, email, scope, undo, scan_ids):
+def _trash_sender(service, paths, email, scope, undo, matched, cache, deleted):
     """Bir göndericinin maillerini çöpe taşır; önce geri alma kaydına ekler. (taşınan, elenen) döner."""
-    message_ids, skipped = verified_message_ids(service, paths, email, scope, scan_ids)
+    message_ids, skipped = matched
     if not message_ids:
         return 0, skipped
     # Geri alma için her mailin çöpe gitmeden önceki INBOX/UNREAD durumu saklanır;
@@ -276,6 +308,7 @@ def _trash_sender(service, paths, email, scope, undo, scan_ids):
     # Spam'dekiler çöpe giderken SPAM etiketini kaybeder; geri alınca yeniden konur.
     spam_ids = [] if scope == 'inbox' else [
         i for i in find_message_ids(service, email, 'all', spam_only=True) if i in in_scope]
+    undo['cache'].update({i: cache[i] for i in message_ids if i in cache})
     undo['ids'] += message_ids
     undo['sender_ids'].setdefault(email.lower(), []).extend(message_ids)
     undo['spam'] += spam_ids
@@ -283,11 +316,15 @@ def _trash_sender(service, paths, email, scope, undo, scan_ids):
     undo['unread'] += unread_ids
     # Çöpe taşımadan önce yaz: işlem yarıda kesilirse taşınanlar yine geri alınabilsin.
     _save_undo(paths, undo)
-    batch_modify(service, message_ids, add=['TRASH'], remove=['INBOX', 'UNREAD', 'SPAM'])
+    for start in range(0, len(message_ids), 1000):
+        chunk = message_ids[start:start + 1000]
+        batch_modify(service, chunk, add=['TRASH'], remove=['INBOX', 'UNREAD', 'SPAM'])
+        deleted.setdefault(email.lower(), []).extend(chunk)
     return len(message_ids), skipped
 
 
-def delete_senders(paths, senders, emails, scope, progress=None):
+def delete_senders(paths, senders, emails, scope, progress=None, confirm_token=None):
+    snapshot = _consume_confirmation(confirm_token, paths, emails, scope, 'delete', None)
     reject_protected(paths, emails)
     service = accounts.get_service(paths.account)
     saved = accounts.load_saved_senders(paths)
@@ -295,21 +332,24 @@ def delete_senders(paths, senders, emails, scope, progress=None):
     undo = {'id': uuid.uuid4().hex, 'action': 'delete', 'zaman': time.time(), 'scope': scope,
             'ids': [], 'inbox': [], 'unread': [], 'spam': [], 'gonderenler': {}, 'sender_ids': {}}
     results = []
-    finished = []
+    moved = {}
+    cache = read_json(paths.scan_cache, {})
+    undo['cache'] = {}
+    undo['legacy_counts'] = not os.path.exists(paths.scan_ids) and not os.path.exists(paths.scan_cache)
     if progress:
         progress(0, len(senders))
     try:
         for sender, email in zip(senders, emails):
-            undo['gonderenler'][email.lower()] = saved.get(email.lower())
-            deleted, skipped = _trash_sender(service, paths, email, scope, undo, scan_ids)
-            if not deleted:
-                undo['gonderenler'].pop(email.lower())
-            finished.append(email.lower())
+            matched = (snapshot[len(results)] if snapshot is not None else
+                       verified_message_ids(service, paths, email, scope, scan_ids))
+            if matched[0]:
+                undo['gonderenler'][email.lower()] = saved.get(email.lower())
+            deleted, skipped = _trash_sender(service, paths, email, scope, undo, matched, cache, moved)
             if progress:
                 progress(len(results) + 1, len(senders))
             results.append({'sender': sender, 'email': email, 'deleted': deleted, 'skipped': skipped})
     finally:
-        accounts.remove_senders(paths, finished)
+        accounts.apply_deleted_ids(paths, moved)
         clear_verify_cache(paths.account)
     return {'account': paths.account, 'scope': scope,
             'total_deleted': sum(r['deleted'] for r in results), 'details': results}
@@ -336,7 +376,11 @@ def _restore_sender_rows(paths, undo, restored):
     if by_sender is not None:
         rows = {email: value for email, value in rows.items() if by_sender.get(email) and
                 restored.intersection(by_sender[email])}
-    accounts.restore_senders(paths, rows)
+    if undo.get('cache'):
+        accounts.restore_cached_ids(paths, undo['cache'], restored)
+    else:
+        accounts.restore_senders(paths, rows, legacy_counts=undo.get('legacy_counts') and
+                                 not os.path.exists(paths.scan_ids))
 
 
 def _undo_modified(paths, service, undo, progress):

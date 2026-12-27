@@ -72,6 +72,7 @@
   "desk.short": "Klavye kısayolları",
   "desk.panel": "Göndereni yeni pencerede aç",
   "desk.all_scan": "Tam tarama kapsamı",
+  "err.confirm_invalid": "Onay geçersiz veya süresi doldu. İletileri yeniden sayın.",
   "err.action_invalid": "Geçersiz posta işlemi.",
   "err.label_invalid": "Bir kullanıcı etiketi seçilmeli.",
   "err.label_name_required": "Etiket adı gerekli.",

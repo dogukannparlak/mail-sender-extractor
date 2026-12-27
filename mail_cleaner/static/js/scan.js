@@ -82,8 +82,10 @@ async function pollScan() {
 }
 
 async function refreshNotificationBadge() {
+  const current = accountGuard();
   try {
     const { unread } = await api('/api/notifications/unread');
+    if (!current()) return;
     $('notifCount').textContent = unread;
     $('notifCount').hidden = !unread;
   } catch (err) { /* rozet yenilenemezse sayfa yenilenince güncellenir */ }

@@ -90,13 +90,14 @@ function setData(body) {
 }
 
 async function load() {
-  const owner = state.account;
+  const current = accountGuard();
   try {
     const [senders, protectedList] = await Promise.all([api('/api/senders'), api('/api/protected')]);
-    if (owner !== state.account) return;
+    if (!current()) return;
     state.protectedList = protectedList;
     setData(senders);
   } catch (err) {
+    if (!current()) return;
     $('senders').replaceChildren(el('div', { class: 'empty-state' },
       el('p', {}, t('list.load_failed', { message: err.message })),
       el('button', { type: 'button', class: 'secondary-btn', onclick: load }, t('common.retry')),

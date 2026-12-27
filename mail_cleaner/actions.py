@@ -27,7 +27,7 @@ def api_action():
 
     def operation(progress):
         try:
-            result = mailbox.modify_senders(paths, senders, emails, scope, action, label_id, progress)
+            result = mailbox.modify_senders(paths, senders, emails, scope, action, label_id, progress, body.get('confirm_token'))
         except Exception as exc:
             activity.record(paths, events[action], kapsam=scope, gonderenler=emails, hata=str(exc) or type(exc).__name__)
             raise

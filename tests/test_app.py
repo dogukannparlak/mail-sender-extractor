@@ -483,7 +483,8 @@ class TestApiDelete:
             writer.writerow(['İsim/Adres', 'Mail Sayısı'])
             writer.writerow(['Alice <alice@example.com>', '3'])
             writer.writerow(['Bob <bob@example.com>', '2'])
-        service = fake_service_factory(list_pages=[{'messages': [{'id': 'm1'}]}])
+        service = fake_service_factory(list_pages=[{'messages': [{'id': f'm{i}'} for i in range(3)]}],
+                                       default_from='alice@example.com')
         monkeypatch.setattr(accounts, 'get_service', lambda *_: service)
 
         resp = client.post('/api/delete', json={'senders': ['Alice <alice@example.com>']})

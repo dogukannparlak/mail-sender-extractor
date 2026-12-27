@@ -735,7 +735,7 @@ def api_delete():
     def operation(progress):
         try:
             protected.reject_protected(paths, emails)
-            result = mailbox.delete_senders(paths, senders, emails, scope, progress)
+            result = mailbox.delete_senders(paths, senders, emails, scope, progress, body.get('confirm_token'))
         except Exception as e:
             activity.record(paths, 'silme', kapsam=scope, gonderenler=emails, hata=str(e) or type(e).__name__)
             raise

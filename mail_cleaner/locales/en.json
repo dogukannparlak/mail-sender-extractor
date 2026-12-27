@@ -72,6 +72,7 @@
   "desk.short": "Keyboard shortcuts",
   "desk.panel": "Open sender in new window",
   "desk.all_scan": "Full scan scope",
+  "err.confirm_invalid": "Confirmation invalid or expired. Count the messages again.",
   "err.action_invalid": "Invalid mail action.",
   "err.label_invalid": "A user label must be selected.",
   "err.label_name_required": "A label name is required.",

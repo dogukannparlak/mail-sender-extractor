@@ -7,7 +7,8 @@ from . import auth, gmail, keychain
 from .i18n import t
 from .config import BASE_DIR, settings
 from .gmail import EMAIL_RE
-from .scanner import load_csv, save_to_csv
+from .scanner import load_csv, save_to_csv, summarize_cache
+from .storage import read_json, write_json
 
 ACCOUNTS_DIR = settings.accounts_dir
 # .env'deki ACCOUNT_n / EXTRA_ACCOUNTS: token dosyası başka bir yerde duran hesaplar (adres → token yolu).
@@ -294,25 +295,80 @@ def save_senders(paths, senders):
         save_to_csv(senders, filename=paths.csv)
 
 
-def remove_senders(paths, senders):
-    """Çöpe taşınan gönderenleri kayıtlı listeden çıkarır; sayfa yenilenince geri gelmesinler."""
-    if not senders:
+def _save_scan_changes(paths, index, cache, affected):
+    rows = load_saved_senders(paths)
+    for address in affected:
+        ids = index.get(address, [])
+        if not ids:
+            index.pop(address, None)
+            rows.pop(address, None)
+        elif all(cache.get(mid) for mid in ids):
+            rows.update(summarize_cache(ids, cache))
+        elif address in rows:
+            rows[address]['mail_sayisi'] = len(ids)
+    write_json(paths.scan_ids, index)
+    write_json(paths.scan_cache, cache, compact=True)
+    if os.path.exists(paths.csv):
+        save_to_csv(rows, filename=paths.csv)
+
+
+def apply_deleted_ids(paths, moved):
+    if not moved:
         return
+    if not os.path.exists(paths.scan_ids) and not os.path.exists(paths.scan_cache):
+        return _subtract_legacy_counts(paths, moved)  # Legacy CSV without a message index
+    with csv_lock:
+        index = read_json(paths.scan_ids, {})
+        cache = read_json(paths.scan_cache, {})
+        missing = moved.keys() - index.keys()
+        if missing:
+            for mid, entry in cache.items():
+                if entry and entry[0] in missing:
+                    index.setdefault(entry[0], []).append(mid)
+        for address, ids in moved.items():
+            removed = set(ids)
+            index[address] = [i for i in index.get(address, []) if i not in removed]
+            for mid in removed:
+                cache.pop(mid, None)
+        _save_scan_changes(paths, index, cache, moved)
+
+
+def restore_cached_ids(paths, entries, restored):
+    with csv_lock:
+        index = read_json(paths.scan_ids, {})
+        cache = read_json(paths.scan_cache, {})
+        affected = set()
+        for mid, entry in entries.items():
+            if mid in restored and entry:
+                cache.setdefault(mid, entry)
+                address = entry[0]
+                affected.add(address)
+                index.setdefault(address, []).append(mid)
+        for address in affected:
+            index[address] = list(dict.fromkeys(index[address]))
+        _save_scan_changes(paths, index, cache, affected)
+
+
+def _subtract_legacy_counts(paths, moved):
     with csv_lock:
         if not os.path.exists(paths.csv):
             return
-        removed = set(senders)
-        remaining = {k: v for k, v in load_saved_senders(paths).items() if k not in removed}
-        save_to_csv(remaining, filename=paths.csv)
+        rows = load_saved_senders(paths)
+        for address, ids in moved.items():
+            if address in rows:
+                rows[address]['mail_sayisi'] -= len(set(ids))
+                if rows[address]['mail_sayisi'] <= 0:
+                    del rows[address]
+        save_to_csv(rows, filename=paths.csv)
 
 
-def restore_senders(paths, rows):
-    """Geri alınan gönderenlerin satırlarını listeye geri koyar (varsa dokunmaz)."""
+def restore_senders(paths, rows, *, legacy_counts=False):
+    """Eski CSV kayıtlarında geri alma öncesindeki toplamı geri yükler."""
     with csv_lock:
         if not os.path.exists(paths.csv):
             return
         senders = load_saved_senders(paths)
         for address, info in rows.items():
-            if info and address not in senders:
+            if info and (address not in senders or legacy_counts):
                 senders[address] = info
         save_to_csv(senders, filename=paths.csv)

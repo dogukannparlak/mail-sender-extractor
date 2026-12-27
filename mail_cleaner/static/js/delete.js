@@ -10,14 +10,15 @@ function exitedSenders() {
 
 async function deleteSenders(picked) {
   const senders = picked.map(g => g.gonderen);
+  const scope = state.scope;
   const hidden = picked.filter(g => !passesFilters(g)).length;
   setBusy(true);
   try {
     // Taramadaki sayı gelen kutusu, arşiv ve spam'i sayar; onayda seçilen kapsamın gerçek sayısı görünsün.
     $('deleteBtn').textContent = t('delete.counting');
-    const count = await api('/api/count', { senders, scope: state.scope });
+    const count = await api('/api/count', { senders, scope });
     const skipped = count.details.reduce((sum, d) => sum + (d.skipped || 0), 0);
-    const scopeKey = state.scope === 'all' ? 'delete.scope_all' : 'delete.scope_inbox';
+    const scopeKey = scope === 'all' ? 'delete.scope_all' : 'delete.scope_inbox';
 
     const future = el('input',{type:'checkbox'});
     const ok = await confirmDialog({
@@ -41,13 +42,12 @@ async function deleteSenders(picked) {
     }
     $('deleteBtn').textContent = t('delete.moving');
     notify(t('delete.moving_notice'));
-    const result = await pollMutation(await api('/api/delete', { senders, scope: state.scope, background: true }));
+    const result = await pollMutation(await api('/api/delete', { senders, scope, confirm_token: count.confirm_token ?? '', background: true }));
 
     state.previewCache.clear();
     closePreview(true);
-    const removed = new Set(result.details.map(d => d.sender));
-    const remaining = state.data.gonderenler.filter(g => !removed.has(g.gonderen));
-    setData({ toplam_mail_sayisi: remaining.reduce((sum, g) => sum + g.mail_sayisi, 0), gonderenler: remaining });
+    state.selected.clear();
+    await load();
     await refreshUndo();
     notify(t('delete.done', { mails: tn('unit.mail', result.total_deleted), account: result.account }), {
       details: result.details.map(d => `${d.email}: ${tn('unit.mail', d.deleted)}`),
@@ -69,16 +69,18 @@ async function deleteSenders(picked) {
 }
 
 async function refreshUndo() {
+  const current = accountGuard();
   const btn = $('undoBtn');
   try {
     const info = await api('/api/undo');
+    if (!current()) return;
     btn.hidden = !info.available;
     if (info.available) {
       btn.textContent = t('undo.button_count', { mails: tn('unit.mail', info.count) });
       btn.title = t('undo.senders', { senders: info.senders.join(', ') });
     }
   } catch (err) {
-    btn.hidden = true;  // geri alma bilgisi alınamazsa butonu göstermemek yeterli
+    if (current()) btn.hidden = true;  // geri alma bilgisi alınamazsa butonu göstermemek yeterli
   }
 }
 
@@ -128,8 +130,9 @@ async function pollMutation(job) {
 
 async function resumeMutation() {
   const account = state.account;
+  const current = accountGuard();
   const job = await api('/api/mutation/status');
-  if (!job.running || state.account !== account || state.busy) return false;
+  if (!job.running || !current() || state.busy) return false;
   setBusy(true);
   try {
     const result = await pollMutation(job);

@@ -12,6 +12,7 @@ const state = {
   pending: [],
   sharedClient: false,
   account: null,
+  accountVersion: 0,
   data: null,
   sortMode: 'count_desc',
   scope: document.getElementById('scopeSelect')?.value || 'inbox',  // varsayılan .env'deki DEFAULT_SCOPE

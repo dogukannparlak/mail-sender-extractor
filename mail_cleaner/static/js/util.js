@@ -82,3 +82,8 @@ function formatDuration(seconds) {
   return t('duration.hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
+
+function accountGuard() {
+  const {account, accountVersion} = state;
+  return () => account === state.account && accountVersion === state.accountVersion;
+}

@@ -51,34 +51,34 @@ new ResizeObserver(([entry]) => document.documentElement.style.setProperty('--ba
 let views = {};
 const controls = ['searchInput','viewSelect','sortSelect','scopeSelect','quietFilter','freqFilter','linkFilter','smart'];
 async function loadViews(payload) {
-  const owner = state.account;
+  const current = accountGuard();
   if (!payload) {
     views = {};
     $('saved').replaceChildren(el('option',{value:''},t('desk.saved')));
     $('dropView').hidden = true;
   }
   try {
-    const response = owner ? await api('/api/views',payload) : { views:{} };
-    if (owner !== state.account) return;
+    const response = state.account ? await api('/api/views',payload) : { views:{} };
+    if (!current()) return;
     views = response.views;
     $('saved').replaceChildren(el('option',{value:''},t('desk.saved')),
       ...Object.keys(views).map(name => el('option',{value:name},name)));
     $('dropView').hidden = true;
-  } catch (e) { notifyError(t('desk.saved'),e); }
+  } catch (e) { if (current()) notifyError(t('desk.saved'),e); }
 }
 $('saveView').onclick = async () => {
   if (!state.account || state.busy) return;
   const name = el('input',{required:true,maxlength:80,placeholder:t('desk.name')});
-  const owner = state.account;
-  if (!await choose(t('desk.save'),[name]) || owner !== state.account || !name.value.trim()) return;
+  const current = accountGuard();
+  if (!await choose(t('desk.save'),[name]) || !current() || !name.value.trim()) return;
   const values = Object.fromEntries(controls.map(k => [k,$(k).value]));
   values.categories = $('categorySelect').values();
   if (Object.hasOwn(views,name.value.trim()) && !await confirmDialog({title:t('desk.save'),lines:[name.value],confirmLabel:t('settings.save')})) return;
-  if (owner === state.account) await loadViews({name:name.value.trim(),values});
+  if (current()) await loadViews({name:name.value.trim(),values});
 };
 $('dropView').onclick = async () => {
-  const name = $('saved').value, owner = state.account;
-  if (name && await confirmDialog({title:t('desk.remove'),lines:[name],confirmLabel:t('desk.remove')}) && owner === state.account)
+  const name = $('saved').value, current = accountGuard();
+  if (name && await confirmDialog({title:t('desk.remove'),lines:[name],confirmLabel:t('desk.remove')}) && current())
     await loadViews({name,remove:true});
 };
 $('smart').onchange = () => { state.smart = $('smart').value; if (state.data) render(); };

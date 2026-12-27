@@ -191,7 +191,17 @@ def extract_senders(service, progress=lambda processed, total: None, sleep=time.
             cache[msg_id] = None
         progress(processed, total)
 
+    # Kısmi silmeden sonra ek sayılarını kalan ileti kimliklerinden hesaplayabilmek için.
+    for mid in ids:
+        entry = cache.get(mid)
+        if entry:
+            entry[8:] = [mid in attached] if attachments else []
+    return summarize_cache(ids, cache, id_index)
+
+
+def summarize_cache(ids, cache, id_index=None):
     tally = SenderTally()
+    attachment_counts = Counter()
     storage_stats = {}
     age_stats = {}
     old_cutoff = (time.time() - OLD_MESSAGE_DAYS * 86400) * 1000
@@ -209,16 +219,16 @@ def extract_senders(service, progress=lambda processed, total: None, sleep=time.
                 stats = age_stats.setdefault(key, Counter())
                 stats['okunma_bilinen'] += 1
                 stats['eski_okunmamis'] += entry[7] and entry[4] <= old_cutoff
+            if len(entry) > 8:
+                attachment_counts[key] += int(entry[8])
             if id_index is not None:
                 id_index.setdefault(key, []).append(msg_id)
     result = tally.result()
     for address, info in result.items():
         info.update(storage_stats.get(address, {}))
         info.update(age_stats.get(address, {}))
-    if attachments:
-        counts = Counter(cache[mid][0] for mid in attached if cache.get(mid))
-        for address, info in result.items():
-            info['ekli'] = counts[address]
+        if address in attachment_counts:
+            info['ekli'] = attachment_counts[address]
     return result
 
 

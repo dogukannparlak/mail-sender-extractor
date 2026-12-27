@@ -43,6 +43,10 @@ async function loadAccounts(preferred = null) {
 async function switchAccount(account, publish = true) {
   closePreview(true);
   state.account = account;
+  state.accountVersion++;
+  const current = accountGuard();
+  state.protectedList = {adresler: [], alanlar: []};
+  $('undoBtn').hidden = $('notifCount').hidden = true;
   loadViews();
   $('senders').replaceChildren();
   stopVirtual();
@@ -64,8 +68,9 @@ async function switchAccount(account, publish = true) {
   }
   if (publish) api('/api/active-account', { account }).catch(() => { /* kaydedilemese de bu pencere çalışır */ });
   await load();
+  if (!current()) return;
   await refreshUndo();
-  if (!await resumeMutation()) await resumeScanIfRunning();
+  if (current() && !await resumeMutation() && current()) await resumeScanIfRunning();
 }
 
 // Hesap ekleme penceresi: istemci dosyası seç, girişi bekleyen bir klasörü bağla ya da (varsa) ortak istemciyi kullan.
@@ -142,6 +147,7 @@ async function removeAccount() {
   try {
     await api('/api/accounts/remove', {});
     notify(t('account.removed', { account }));
+    state.accountVersion++;
     state.account = null;
     await loadAccounts();
   } catch (err) {

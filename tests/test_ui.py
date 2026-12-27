@@ -36,7 +36,7 @@ WITH_UNSUBSCRIBE = {address for _, address, _, _, unsub, _ in DEMO_SENDERS if un
 def ui_browser():
     with playwright_sync.sync_playwright() as p:
         try:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(channel=os.environ.get('PLAYWRIGHT_CHANNEL'))
         except Exception as e:  # tarayıcı indirilmemiş
             _skip_or_fail(f'Chromium yok: {e}')
         yield browser
@@ -649,3 +649,42 @@ def test_shared_sidebar(ui_browser, server_url, demo_mode):
         assert not errors
     finally:
         page.close()
+
+
+def test_inbox_delete_leaves_archive_visible(ui_page):
+    page = ui_page
+    address = 'kampanya@ornekmarket.example'
+    page.select_option('#scopeSelect', 'inbox')
+    row(page, address).locator('.sender-checkbox').check()
+    page.click('#deleteBtn')
+    page.wait_for_selector('#confirmDialog[open]')
+    assert page.inner_text('#confirmTitle').startswith('58 ')
+    confirm(page)
+    page.wait_for_selector('#notice >> text=58 mail Çöp Kutusu')
+    assert page.evaluate('a => state.data.gonderenler.find(g => g.gonderen === a).mail_sayisi', address) == 6
+    assert row(page, address).is_visible()
+
+
+def test_late_protection_response_is_ignored(ui_page):
+    page = ui_page
+    address = 'bilgi@ornekbanka.example'
+    page.evaluate("""() => {
+      const original = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await original(...args);
+        if (String(args[0]).includes('/api/protected') && args[1]?.method === 'POST')
+          await new Promise(resolve => window.releaseProtection = resolve);
+        return response;
+      };
+    }""")
+    row(page, address).locator('.lock-btn').click()
+    page.wait_for_function('!!window.releaseProtection')
+    page.select_option('#accountSelect', 'is@ornek.example')
+    page.wait_for_selector('text=Henüz veri yok')
+    page.evaluate('window.releaseProtection()')
+    page.evaluate('() => new Promise(requestAnimationFrame)')
+    assert address not in page.evaluate('state.protectedList.adresler')
+    page.select_option('#accountSelect', 'demo@ornek.example')
+    lock = row(page, address).locator('.lock-btn')
+    lock.wait_for()
+    assert lock.get_attribute('aria-pressed') == 'true'
