@@ -4,6 +4,23 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- The shared sidebar now includes Home, refreshes local account counts and keeps keyboard focus inside the open drawer on narrow screens.
+- Scan results include accounts that failed to start. Retry failed scans without rescanning successful accounts.
+
+### Changed
+- Scan mail covers the inbox, archive and spam. The compact toolbar groups scan options and filters. Trash confirmation shows both the scanned total and the in-scope count when they differ.
+- Each window remembers its sidebar preference and each account's search, filters, sort and scroll position. Bulk selections are cleared on navigation.
+
+### Fixed
+- Bulk trash, archive, label and mark-as-read confirmations apply only to the messages counted for that account. Later arrivals are excluded.
+- Trashing inbox messages keeps archived and spam messages in the sender list. Undo restores cached messages and sender totals.
+- Late responses no longer change another account's protection or preview state. Account changes preserve unsaved settings.
+- Scans can be cancelled during initial message listing. Subscription alerts track message IDs and dates after unsubscribe, with a single pass through the cache.
+- Preview buttons report the correct panel and expanded state. Keyboard focus stays clear of fixed toolbars, and long activity log paths wrap on narrow screens.
+
 ## [0.6.0] - 2026-12-20
 
 ### Added
