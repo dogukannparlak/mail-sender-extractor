@@ -688,3 +688,23 @@ def test_late_protection_response_is_ignored(ui_page):
     lock = row(page, address).locator('.lock-btn')
     lock.wait_for()
     assert lock.get_attribute('aria-pressed') == 'true'
+
+
+def test_partial_scan_failure_retries_only_failed_account(ui_page, monkeypatch):
+    page = ui_page
+    calls = []
+    original = web._start_scan
+
+    def start(paths, full):
+        calls.append((paths.account, full))
+        if paths.account == 'is@ornek.example' and calls.count((paths.account, full)) == 1:
+            raise ValueError('test bağlantı hatası')
+        return original(paths, full)
+
+    monkeypatch.setattr(web, '_start_scan', start)
+    page.click('#fullScanAllBtn')
+    page.wait_for_selector('#notice >> text=1/2 tamamlandı')
+    assert 'is@ornek.example: test bağlantı hatası' in page.inner_text('#notice')
+    page.get_by_role('button', name='Başarısızları tekrar dene').click()
+    page.wait_for_selector('#notice >> text=1 hesabın taraması tamamlandı')
+    assert calls == [('demo@ornek.example', True), ('is@ornek.example', True), ('is@ornek.example', True)]

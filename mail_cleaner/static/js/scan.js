@@ -27,11 +27,11 @@ function showScanProgress(scan) {
 }
 
 // Tarama sunucuda arka planda sürer; bitene kadar durumu yokla.
-// İptal düğmesi: tarama sürerken görünür. all=true → bütün hesapların taraması.
-let cancelAll = false;
+// Yeniden denemede yalnız izlenen hesapları iptal et.
+let cancelTargets = null;
 
-function showCancel(all) {
-  cancelAll = all;
+function showCancel(targets = null) {
+  cancelTargets = targets;
   $('cancelScanBtn').textContent = t('scan.cancel');
   $('cancelScanBtn').disabled = false;
   $('cancelScanBtn').hidden = false;
@@ -45,7 +45,8 @@ async function cancelScan() {
   $('cancelScanBtn').disabled = true;
   $('cancelScanBtn').textContent = t('scan.cancelling');
   try {
-    await api(cancelAll ? '/api/scan/cancel/all' : '/api/scan/cancel', {});
+    if (cancelTargets) await api('/api/scan/cancel/all', {accounts: [...cancelTargets]});
+    else await api('/api/scan/cancel', {});
   } catch (err) {
     notifyError(t('scan.failed'), err);
     $('cancelScanBtn').disabled = false;
@@ -56,7 +57,7 @@ async function cancelScan() {
 async function pollScan() {
   const account = state.account;
   setBusy(true);
-  showCancel(false);
+  showCancel();
   try {
     while (state.account === account) {
       const scan = await api('/api/scan/status');
@@ -127,36 +128,50 @@ function showAllScanProgress(list) {
     const pct = s.total ? Math.floor(s.processed / s.total * 100) : 0;
     const progress = row.querySelector('progress');
     progress.max = s.total || 1;
-    progress.value = s.processed;
+    progress.value = s.processed ?? 0;
     row.querySelector('.all-scan-text').textContent = s.error ? t('scan.account_error', { account: s.account }) :
+      s.cancelled ? s.account + ' · ' + t('log.scan_cancelled') :
       s.running ? t('scan.account_progress', { account: s.account, processed: s.processed, total: s.total || '…', pct }) :
       t('scan.account_done', { account: s.account });
   }
 }
 
-async function pollAllScans(seen) {
+function reportScans(results, full) {
+  if (!results.length) return notify(t('scan.none_started'), {error: true});
+  const failed = results.filter(a => a.error);
+  const cancelled = results.filter(a => !a.error && a.cancelled);
+  const done = results.length - failed.length - cancelled.length;
+  if (done === results.length) return notify(tn('scan.all_done', done));
+  if (cancelled.length === results.length)
+    return notify(t('scan.all_cancelled'), {details: cancelled.map(a => a.account)});
+  notify(t('scan.partial', {done, total: results.length, failed: failed.length, cancelled: cancelled.length}), {
+    error: failed.length > 0,
+    details: [
+      ...failed.map(a => `${a.account}: ${a.error}`),
+      ...cancelled.map(a => a.account + ' · ' + t('log.scan_cancelled')),
+    ],
+    action: failed.length ? {
+      label: t('scan.retry_failed'),
+      onclick: () => scanAllAccounts(full, failed.map(a => a.account)),
+    } : null,
+  });
+  $('notice').querySelector('details').open = true;
+}
+
+async function pollAllScans(seen, initialErrors = [], full = false) {
   setBusy(true);
-  showCancel(true);
+  showCancel(seen);
   $('scanAllBtn').textContent = t('scan.running');
   try {
     for (;;) {
       const { accounts } = await api('/api/scan/status/all');
-      for (const a of accounts) if (a.running) seen.add(a.account);
-      const mine = accounts.filter(a => seen.has(a.account));
-      showAllScanProgress(mine);
+      const byName = new Map(accounts.map(a => [a.account, a]));
+      const mine = [...seen].map(account => byName.get(account) || {account, error: t('scan.missing_status')});
+      showAllScanProgress([...mine, ...initialErrors]);
       if (!mine.some(a => a.running)) {
-        const failed = mine.filter(a => a.error);
-        const cancelled = mine.filter(a => a.cancelled);
         await load();
         refreshNotificationBadge();
-        if (cancelled.length) {
-          notify(t('scan.all_cancelled'), { details: cancelled.map(a => a.account) });
-        } else if (failed.length) {
-          notify(tn('scan.all_failed', failed.length), {
-            error: true, details: failed.map(a => `${a.account}: ${a.error}`) });
-        } else {
-          notify(tn('scan.all_done', mine.length));
-        }
+        reportScans([...mine, ...initialErrors], full);
         return;
       }
       await new Promise(r => setTimeout(r, 1000));
@@ -171,24 +186,27 @@ async function pollAllScans(seen) {
   }
 }
 
-async function scanAllAccounts(full = false) {
+async function scanAllAccounts(full = false, targets) {
+  if (state.busy) return;
+  setBusy(true);
   try {
-    const { accounts } = await api('/api/scan/all', { full });
+    const { accounts } = await api('/api/scan/all', { full, accounts: targets });
     const errors = accounts.filter(a => !a.started && !a.already_running);
-    if (errors.length === accounts.length) {
-      notify(t('scan.none_started'), { error: true, details: errors.map(a => `${a.account}: ${a.error}`) });
-      return;
-    }
-    await pollAllScans(new Set(accounts.filter(a => a.started).map(a => a.account)));
+    const seen = new Set(accounts.filter(a => a.started || a.already_running).map(a => a.account));
+    if (seen.size) await pollAllScans(seen, errors, full);
+    else reportScans(errors, full);
   } catch (err) {
     notifyError(t('scan.all_start_failed'), err);
+  } finally {
+    setBusy(false);
   }
 }
 
 async function resumeScanIfRunning() {
   try {
     const { accounts } = await api('/api/scan/status/all');
-    if (accounts.some(a => a.running)) pollAllScans(new Set());
+    const running = accounts.filter(a => a.running).map(a => a.account);
+    if (running.length) pollAllScans(new Set(running));
   } catch (err) { /* durum alınamazsa sayfa normal açılır */ }
 }
 

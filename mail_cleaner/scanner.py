@@ -140,7 +140,8 @@ def extract_senders(service, progress=lambda processed, total: None, sleep=time.
     başlıkları değişmez, o yüzden önceki taramalarda okunanlar yeniden çekilmez, yalnız yeni mailler
     okunur. Taranan yerlerden çıkanlar (ör. çöpe gidenler) cache'ten silinir. Değişebilen kategoriler yalnız etiketlerin id listelerinden güncellenir.
     """
-    ids = list_scan_ids(service)
+    # Listeleme sırasında toplam henüz bilinmiyor. Her sayfada iptali denetle.
+    ids = list_scan_ids(service, checkpoint=lambda: progress(0, 0))
     total = len(ids)
     progress(0, total)
 

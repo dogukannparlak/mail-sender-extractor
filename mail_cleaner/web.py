@@ -395,7 +395,7 @@ def _scan(service, paths, full):
     except ScanCancelled:
         # Yarım kalan sonuç kaydedilmez. Artımlı taramada o ana kadar okunan başlıklar önbellekte kalır (sonraki tarama
         # kaldığı yerden sürer); tam taramada önbellek boş başlar, yarım hâli iyi önbelleğin yerine yazılmaz.
-        if not full:
+        if not full and state.snapshot(account)['processed'] > 0:
             write_json(paths.scan_cache, cache, compact=True)
         state.update_scan(account, cancelled=True)
         activity.record(paths, 'tarama', tam=full, iptal=True)
@@ -450,13 +450,26 @@ def api_scan():
     return jsonify(scan), 202
 
 
+def _scan_targets(body):
+    available = accounts.list_accounts()
+    if 'accounts' not in body:
+        return available
+    requested = body['accounts']
+    if not isinstance(requested, list) or not requested or any(
+            not isinstance(name, str) or name not in available for name in requested):
+        raise ValueError(t('err.scan_targets'))
+    return list(dict.fromkeys(requested))
+
+
 @app.route('/api/scan/all', methods=['POST'])
 @handle_errors
 def api_scan_all():
     """Bütün hesapları aynı anda tarar. Gmail kotası hesap başına olduğundan toplam süre en yavaş hesabınki kadardır."""
-    full = _json_body().get('full') is True
+    body = _json_body()
+    full = body.get('full') is True
+    names = _scan_targets(body)
     results = []
-    for name in accounts.list_accounts():
+    for name in names:
         try:
             error, scan = _start_scan(accounts.AccountPaths(name), full)
         except Exception as e:  # bir hesabın girişi bozuksa diğerleri yine taransın
@@ -510,7 +523,7 @@ def api_scan_cancel():
 @app.route('/api/scan/cancel/all', methods=['POST'])
 @handle_errors
 def api_scan_cancel_all():
-    return jsonify({'cancelling': [name for name in accounts.list_accounts() if state.request_cancel(name)]})
+    return jsonify({'cancelling': [name for name in _scan_targets(_json_body()) if state.request_cancel(name)]})
 
 
 def _check_account(name, lang):

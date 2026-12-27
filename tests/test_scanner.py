@@ -166,7 +166,7 @@ def test_scans_250_messages_in_batches_of_50(fake_service_factory):
 
     assert service.batch_sizes == [50] * 5
     assert result == {'a@example.com': {'ad': '', 'mail_sayisi': 250, 'kategori': 'kisisel', 'abonelik': False}}
-    assert seen[0] == (0, 250) and seen[-1] == (250, 250)
+    assert seen[:3] == [(0, 0), (0, 0), (0, 250)] and seen[-1] == (250, 250)
 
 
 def test_rate_limited_messages_are_retried_after_a_pause(fake_service_factory):

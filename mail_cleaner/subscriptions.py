@@ -23,26 +23,26 @@ def _unpack(entry):
     return key, name, category, has_unsubscribe, date, header
 
 
-def _newer_count(cache, address, since):
-    """Çıkış anından (saniye) sonra gelen mail sayısı; tarihi bilinmeyen eski girdiler sayılmaz."""
-    since_ms = since * 1000
-    return sum(1 for e in cache.values()
-               if e and e[0] == address and len(e) > 4 and e[4] and e[4] > since_ms)
-
-
-def rows(paths, cache, only_links=False, include_exited=False):
-    """Abonelik başlığı görülen göndericiler, en çok mail atandan başlayarak.
-
-    only_links=True: çıkış bağlantısı okunabilmiş olanlar (eski önbellek girdilerinde bağlantı yoktur).
-    include_exited=True: mailleri silinip taramadan düşmüş olsa da çıkılmış göndericiler de listelenir (kayıtlı bilgiyle)."""
+def _group_senders(cache, exits):
+    # Çıkış sonrası List-Unsubscribe başlığı kaybolsa da yeni ileti bildirimi gerekir.
+    exit_times_ms = {address: info['zaman'] * 1000 for address, info in exits.items()}
     senders = {}
     for msg_id, entry in cache.items():
         if not entry:
             continue
         key, name, category, has_unsubscribe, date, header = _unpack(entry)
-        info = senders.setdefault(key, {'adres': key, 'sayi': 0, 'son_mail': 0, 'son_id': '', 'abone': False,
-                                        'adlar': Counter(), 'kategori': '', 'baglanti_tarihi': -1,
-                                        'baglantilar': []})
+        if key not in senders:
+            senders[key] = {'adres': key, 'sayi': 0, 'son_mail': 0, 'son_id': '', 'abone': False,
+                            'adlar': Counter(), 'kategori': '', 'baglanti_tarihi': -1, 'baglantilar': [],
+                            'yeni_mail': 0, 'yeni_en_son_tarih': 0, 'yeni_en_son_idler': set()}
+        info = senders[key]
+        if key in exit_times_ms and date > exit_times_ms[key]:
+            info['yeni_mail'] += 1
+            if date > info['yeni_en_son_tarih']:
+                info['yeni_en_son_tarih'] = date
+                info['yeni_en_son_idler'].clear()
+            if date == info['yeni_en_son_tarih']:
+                info['yeni_en_son_idler'].add(msg_id)
         info['sayi'] += 1
         if name:
             info['adlar'][name] += 1
@@ -55,16 +55,28 @@ def rows(paths, cache, only_links=False, include_exited=False):
             if header and date >= info['baglanti_tarihi']:  # en yeni başlık en güncel linktir
                 info['baglanti_tarihi'] = date
                 info['baglantilar'] = [u for u in unsubscribe_links(header) if u.lower().startswith(LINK_SCHEMES)]
+    for info in senders.values():
+        names = info.pop('adlar')
+        info['ad'] = names.most_common(1)[0][0] if names else ''
+        del info['baglanti_tarihi']
+    return senders
+
+
+def rows(paths, cache, only_links=False, include_exited=False):
+    """Abonelik başlığı görülen göndericiler, en çok mail atandan başlayarak.
+
+    only_links=True: çıkış bağlantısı okunabilmiş olanlar (eski önbellek girdilerinde bağlantı yoktur).
+    include_exited=True: mailleri silinip taramadan düşmüş olsa da çıkılmış göndericiler de listelenir (kayıtlı bilgiyle)."""
     state = read_json(paths.subscriptions, {}).get('cikilanlar', {})
+    senders = _group_senders(cache, state)
     result = []
     for info in senders.values():
-        if not info['abone'] or (only_links and not info['baglantilar']):
+        if not info['abone'] and not (include_exited and info['adres'] in state):
             continue
-        exit_info = state.get(info['adres'])
-        info['ad'] = info['adlar'].most_common(1)[0][0] if info['adlar'] else ''
-        info['cikis'] = exit_info
-        info['yeni_mail'] = _newer_count(cache, info['adres'], exit_info['zaman']) if exit_info else 0
-        del info['adlar'], info['baglanti_tarihi']
+        if only_links and not info['baglantilar']:
+            continue
+        info['cikis'] = state.get(info['adres'])
+        del info['yeni_en_son_tarih'], info['yeni_en_son_idler']
         result.append(info)
     if include_exited:
         listed = {r['adres'] for r in result}
@@ -232,31 +244,50 @@ def _add_notifications(paths, items):
     write_json(paths.notifications, notes[-NOTIFICATION_LIMIT:])
 
 
+def _advance_alert(exit_info, info):
+    latest = info['yeni_en_son_tarih'] if info else 0
+    ids = info['yeni_en_son_idler'] if info else set()
+    count = info['yeni_mail'] if info else 0
+    previous = exit_info.get('uyarilan_son_tarih', 0)
+    known = set(exit_info.get('uyarilan_idler', []))
+    if latest < previous:
+        return False
+    # Eski sayaçlı kayıtları bir kez mevcut iletilerle eşleştir.
+    if 'uyarilan_son_tarih' not in exit_info and exit_info.get('uyarilan', 0):
+        alert = count > exit_info['uyarilan']
+    else:
+        alert = latest > previous or bool(ids - known)
+    if latest == previous:
+        ids = ids | known
+    exit_info.update(uyarilan=count, uyarilan_son_tarih=latest, uyarilan_idler=sorted(ids))
+    return alert
+
+
 def after_scan(paths, cache):
     """Tarama bittikten sonra: yeni abonelikleri ve çıkılan göndericilerden gelen yeni mailleri bildirir.
 
     İlk taramada (daha önce görülen listesi yokken) yeni abonelik bildirimi üretilmez; hepsi "yeni" olurdu.
     """
-    subscribed = {r['adres']: r for r in rows(paths, cache)}
     now = time.time()
     notes = []
     with _lock:
         state = read_json(paths.subscriptions, {})
-        seen = state.get('gorulen')
+        exits = state.get('cikilanlar', {})
+        grouped = _group_senders(cache, exits)
+        subscribed = {key: row for key, row in grouped.items() if row['abone']}
+        seen = set(state['gorulen']) if 'gorulen' in state else None
         if seen is not None:
             for address, info in subscribed.items():
-                if address not in seen:
+                if address not in seen and address not in exits:
                     notes.append({'zaman': now, 'tur': 'yeni_abonelik', 'gonderen': address, 'ad': info['ad'],
                                   'sayi': info['sayi'], 'okundu': False})
-        for address, exit_info in state.get('cikilanlar', {}).items():
+        for address, exit_info in exits.items():
+            info = grouped.get(address)
             if address in subscribed:
-                exit_info['bilgi'] = _snapshot(subscribed[address])
-            newer = _newer_count(cache, address, exit_info['zaman'])
-            if newer > exit_info.get('uyarilan', 0):
-                name = subscribed.get(address, {}).get('ad', '')
-                notes.append({'zaman': now, 'tur': 'mail_geliyor', 'gonderen': address, 'ad': name,
-                              'sayi': newer, 'okundu': False})
-                exit_info['uyarilan'] = newer
+                exit_info['bilgi'] = _snapshot(info)
+            if _advance_alert(exit_info, info):
+                notes.append({'zaman': now, 'tur': 'mail_geliyor', 'gonderen': address, 'ad': info['ad'],
+                              'sayi': info['yeni_mail'], 'okundu': False})
         state['gorulen'] = sorted(set(seen or []) | set(subscribed))
         write_json(paths.subscriptions, state)
         _add_notifications(paths, notes)
