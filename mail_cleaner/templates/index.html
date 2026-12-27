@@ -6,26 +6,11 @@
 {% endblock %}
 {% block body %}
 {% from '_icons.html' import icon %}
-<aside id="sidebar">
-  <h2>{{ t('desk.accounts') }}</h2>
-  <a class="log-link" id="combinedLink" href="/combined" hidden>{{ t('summary.all') }}</a>
-  <div id="accountRows"></div>
-  <h2>{{ t('nav.pages') }}</h2>
-  <nav class="header-links" aria-label="{{ t('nav.pages') }}">
-  <a href="/subscriptions" target="_blank" rel="noopener" class="log-link" data-page="subscriptions">{{ icon('subscription') }}{{ t('nav.subscriptions') }}</a>
-  <a href="/notifications" target="_blank" rel="noopener" class="log-link" id="notifLink" data-page="notifications">{{ icon('notification') }}{{ t('nav.notifications') }}<span class="count-badge" id="notifCount" hidden></span></a>
-  <a href="/activity-log" target="_blank" rel="noopener" class="log-link" data-page="activity-log">{{ icon('log') }}{{ t('nav.activity_log') }}</a>
-  <a href="/settings" class="log-link" data-page="settings">{{ icon('settings') }}{{ t('nav.settings') }}</a>
-  <a href="/help" class="log-link">{{ icon('help') }}{{ t('nav.help') }}</a>
-  <a href="/insights" class="log-link">{{ icon('log') }}{{ t('desk.insights') }}</a>
-  <button class="log-link link-btn" id="filtersBtn">{{ icon('subscription') }}{{ t('desk.filters') }}</button>
-  <button class="log-link link-btn" id="historyBtn">{{ icon('back') }}{{ t('desk.history') }}</button>
-  </nav>
-</aside>
+{% include '_sidebar.html' %}
 <header>
 
   <div class="header-row">
-  <button class="small-btn" id="sideToggle" aria-label="{{ t('desk.sidebar') }}" aria-controls="sidebar"><svg width="17" height="15" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="16" height="14" rx="3"/><path d="M7 1v14"/></svg></button>
+  {% include '_side_toggle.html' %}
   <h1>{{ t('app.name') }}{% if demo %} <span class="demo-badge" title="{{ t('app.demo_badge_title') }}">DEMO</span>{% endif %}</h1>
   <div class="account-bar">
     <label for="accountSelect" id="accountLabel" hidden>{{ t('account.label') }}</label>
@@ -195,7 +180,6 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/state.js') }}"></script>
-<script src="{{ url_for('static', filename='js/util.js') }}"></script>
 <script src="{{ url_for('static', filename='js/multiselect.js') }}"></script>
 <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 <script src="{{ url_for('static', filename='js/senders.js') }}"></script>

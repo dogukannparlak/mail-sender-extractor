@@ -2,13 +2,13 @@
 {% block head %}<link rel="stylesheet" href="/static/css/pages.css">{% endblock %}
 {% block body %}
 <main>
+{% include '_nav.html' %}
 <p>{{ request.args.get('account','') }}</p>
 <h2>{{ request.args.get('sender','') }}</h2>
 <div id="messages" role="status"></div>
 </main>
 {% endblock %}
 {% block scripts %}
-<script src="/static/js/util.js"></script>
 <script src="/static/js/preview.js"></script>
 <script>
 const params = new URLSearchParams(location.search);

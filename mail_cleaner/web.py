@@ -57,6 +57,12 @@ def inject_context():
         paths = _page_paths()
         context.update(page_account=paths.account if paths else None, account_list=accounts.list_accounts(),
                        unread_notifications=subscriptions.unread_count(paths) if paths else 0)
+    if request.endpoint in ('combined', 'sender_detail'):
+        active = accounts.get_active()
+        paths = accounts.AccountPaths(active) if active else None
+        context.update(unread_notifications=subscriptions.unread_count(paths) if paths else 0)
+    if 'unread_notifications' in context:
+        context['sidebar_accounts'] = mail_summary()
     return context
 
 

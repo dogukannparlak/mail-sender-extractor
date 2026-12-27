@@ -10,16 +10,12 @@
   .topbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
   .topbar .back { display: inline-flex; align-items: center; color: var(--muted); text-decoration: none; font-size: 13px; padding: 6px 8px; border-radius: 8px; }
   .topbar .back:hover { color: var(--text); background: var(--tab-hover); }
-  .tabs { display: flex; gap: 2px; padding: 3px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
-  .tabs a { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 9px; color: var(--muted); text-decoration: none; }
-  .tabs a:hover { color: var(--text); background: var(--tab-hover); }
-  .tabs a.current { color: var(--text); background: var(--tab-active); font-weight: 600; }
   .language-pick { margin-left: auto; }
   .language-pick + .account-pick { margin-left: 0; }
   .language-pick, .account-pick { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--muted); }
   .language-pick .ico, .account-pick .ico { margin-right: 0; }
   .language-pick select, .account-pick select { border: none; background: transparent; font: inherit; color: var(--text); padding: 4px 6px; max-width: 260px; cursor: pointer; }
-  .account-pick select:focus-visible, .tabs a:focus-visible, .topbar .back:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+  .account-pick select:focus-visible, .topbar .back:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
   .ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-right: 5px; flex: none; }
   .count-badge { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; margin-left: 6px; border-radius: 9px;
                  background: #d93025; color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
@@ -94,3 +90,9 @@
   th.sel, td.sel { width: 28px; text-align: center; }
   tbody tr { cursor: default; }
   tr.unread td { font-weight: 600; }
+
+body { margin-left:var(--rail); --accent-text:#b33434; --accent-soft:rgba(194,58,58,.08); }
+@media(prefers-color-scheme:dark) {
+  body { --accent-text:#ff8a80; --accent-soft:rgba(255,138,128,.1); }
+  #sidebar { --muted:#b0b0b5; }
+}

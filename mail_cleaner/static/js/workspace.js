@@ -1,35 +1,5 @@
 // Account navigation and read-only sender details
 const wideReader = matchMedia('(min-width:1100px)');
-const narrowRail = matchMedia('(max-width:899px)');
-function renderSidebar(accounts) {
-  const list = $('accountRows');
-  const stamp = JSON.stringify([state.account, accounts]);
-  if (stamp === list.stamp) return;
-  list.stamp = stamp;
-  list.replaceChildren(...accounts.map(a => {
-    const last = a.last_success ? new Date(a.last_success * 1000).toLocaleString(window.LANG, {
-      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-    }) : '—';
-    const label = a.signed_out ? t('summary.out') : a.reauth ? t('summary.reauth') : a.unread ?? '—';
-    return el('div', {},
-      el('button', { type:'button', title:a.account, disabled:a.signed_out,
-        'aria-current': String(a.account === state.account),
-        onclick: () => {
-          if (state.busy) return;
-          document.body.classList.remove('show-rail');
-          if (a.reauth) signIn({pending:a.account, reauth:true}, a.account);
-          else if (state.account !== a.account) switchAccount(a.account);
-        }}, el('span', {class:'email'}, a.account), el('small', {class: a.reauth ? 'expired' : ''}, label)),
-      el('span',{class:'health'}, t('desk.last') + ' · ' + last));
-  }));
-}
-function toggleRail() {
-  document.body.classList.toggle(narrowRail.matches ? 'show-rail' : 'hide-rail');
-}
-$('sideToggle').onclick = toggleRail;
-document.addEventListener('click', e => {
-  if (!e.target.closest('#sidebar, #sideToggle')) document.body.classList.remove('show-rail');
-});
 function closePreview(clear = false) {
   document.body.classList.remove('reading');
   $('reader').hidden = true;
@@ -192,8 +162,7 @@ function desktopState() {
   const allowed = id => !$(id).disabled && !$(id).hidden;
   const ready = !state.busy && !!state.account;
   return {
-    find:true, address:!!state.data, domain:!!state.data, compact:true, rail:true,
-    hidden:narrowRail.matches ? !document.body.classList.contains('show-rail') : document.body.classList.contains('hide-rail'),
+    find:true, address:!!state.data, domain:!!state.data, compact:true,
     preview:!!state.data, reading:!$('reader').hidden, detach:!!(state.reader || state.selected.size),
     scanBtn:allowed('scanBtn'), scanAllBtn:allowed('scanAllBtn'), checkNewBtn:allowed('checkNewBtn'),
     full:allowed('fullScanBtn') || allowed('fullScanAllBtn'), cancelScanBtn:allowed('cancelScanBtn'),
@@ -205,7 +174,6 @@ function desktopCommand(id) {
   if (document.querySelector('dialog[open]') || !desktopState()[id]) return;
   switch (id) {
     case 'find': return findSender();
-    case 'rail': return toggleRail();
     case 'preview': return toggleReader();
     case 'compact': return document.body.classList.toggle('dense');
     case 'address': case 'domain':

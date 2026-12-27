@@ -1,0 +1,17 @@
+{% from '_icons.html' import icon %}
+<aside id="sidebar">
+  <h2>{{ t('desk.accounts') }}</h2>
+  <a class="log-link" id="combinedLink" href="/combined"{% if request.path == '/combined' %} aria-current="page"{% endif %} hidden>{{ t('summary.all') }}</a>
+  <div id="accountRows"></div>
+  <h2>{{ t('nav.pages') }}</h2>
+  <nav class="header-links" aria-label="{{ t('nav.pages') }}">
+  <a href="/subscriptions"{% if request.path == '/subscriptions' %} aria-current="page"{% endif %} class="log-link" data-page="subscriptions">{{ icon('subscription') }}{{ t('nav.subscriptions') }}</a>
+  <a href="/notifications"{% if request.path == '/notifications' %} aria-current="page"{% endif %} class="log-link" id="notifLink" data-page="notifications">{{ icon('notification') }}{{ t('nav.notifications') }}<span class="count-badge" id="notifCount"{% if not unread_notifications %} hidden{% endif %}>{{ unread_notifications }}</span></a>
+  <a href="/activity-log"{% if request.path == '/activity-log' %} aria-current="page"{% endif %} class="log-link" data-page="activity-log">{{ icon('log') }}{{ t('nav.activity_log') }}</a>
+  <a href="/settings"{% if request.path == '/settings' %} aria-current="page"{% endif %} class="log-link" data-page="settings">{{ icon('settings') }}{{ t('nav.settings') }}</a>
+  <a href="/help"{% if request.path == '/help' %} aria-current="page"{% endif %} class="log-link">{{ icon('help') }}{{ t('nav.help') }}</a>
+  <a href="/insights"{% if request.path == '/insights' %} aria-current="page"{% endif %} class="log-link">{{ icon('log') }}{{ t('desk.insights') }}</a>
+  <button class="log-link link-btn" id="filtersBtn">{{ icon('subscription') }}{{ t('desk.filters') }}</button>
+  <button class="log-link link-btn" id="historyBtn">{{ icon('back') }}{{ t('desk.history') }}</button>
+  </nav>
+</aside>

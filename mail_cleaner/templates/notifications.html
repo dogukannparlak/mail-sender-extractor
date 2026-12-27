@@ -5,7 +5,7 @@
 {% endblock %}
 {% block body %}
 <main>
-  {% set current_page = 'notifications' %}{% include '_nav.html' %}
+  {% include '_nav.html' %}
   <h1>{{ t('nav.notifications') }}{% if page_account %} · {{ page_account }}{% endif %}</h1>
   <p class="hint">{{ t('notif.hint') }}</p>
   {% if notifications %}

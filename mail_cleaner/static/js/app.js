@@ -41,9 +41,9 @@
   }
 
   // Alt sayfalardaki hesap seçici: önce sunucuya yaz, sonra sayfayı yeni hesapla yenile.
-  window.setActiveAccount = async function (account) {
+  window.setActiveAccount = async function (account, destination = location.pathname) {
     await localRequest('/api/active-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
-    location.href = location.pathname;  // ?account= kalmasın: sunucudaki etkin hesap geçerli
+    location.href = destination;  // ?account= kalmasın: sunucudaki etkin hesap geçerli
   };
 
   async function syncAccount() {
@@ -99,7 +99,7 @@ function desktopSnapshot() {
   const detail = location.pathname === '/detail';
   const account = document.documentElement.dataset.account;
   const commands = typeof desktopState === 'function' ? desktopState() : {csv:!!account,add:true};
-  return {modal,detail,...commands};
+  return {modal,detail,...commands,rail:true,hidden:railHidden()};
 }
 function desktopDispatch(id) {
   if (document.querySelector('dialog[open]')) return;
@@ -109,6 +109,7 @@ function desktopDispatch(id) {
     document.body.style.zoom = Math.max(.6,Math.min(2,Number(document.body.style.zoom || 1) + (id === 'zoomIn' ? .1 : -.1)));
     return;
   }
+  if (id === 'rail') return toggleRail();
   if (location.pathname === '/detail') return;
   if (id === '/api/export/csv' && !desktopSnapshot().csv) return;
   if (id.startsWith('/api/')) return appPost(id);

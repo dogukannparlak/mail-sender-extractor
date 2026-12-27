@@ -154,7 +154,11 @@ async function refreshSummary() {
   try {
     const { accounts, unread, partial } = await api('/api/mail-summary');
     const box = $('mailSummary');
-    renderSidebar(accounts);
+    renderSidebar(accounts, state.account, a => {
+      if (state.busy) return;
+      if (a.reauth) signIn({pending:a.account, reauth:true}, a.account);
+      else if (state.account !== a.account) switchAccount(a.account);
+    });
     $('reauthBtn').hidden = !accounts.some(a => a.account === state.account && a.reauth);
     box.hidden = !accounts.length;
     box.replaceChildren(el('strong', {}, unread != null ? t('summary.unread', { count: unread }) : t('summary.unknown')));

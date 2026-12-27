@@ -619,3 +619,33 @@ def test_saved_view_desktop_archive_and_history(ui_page):
     page.click('#choiceOk')
     page.wait_for_function('!state.busy')
     assert page.evaluate("async () => (await api('/api/undo/history')).actions.length") == 0
+
+
+def test_shared_sidebar(ui_browser, server_url, demo_mode):
+    page = ui_browser.new_page(color_scheme='dark')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    try:
+        page.goto(server_url)
+        for path in ('subscriptions', 'notifications', 'activity-log', 'settings', 'help', 'insights'):
+            page.click(f'#sidebar a[href="/{path}"]', timeout=4000)
+            page.wait_for_selector(f'#sidebar a[aria-current="page"][href="/{path}"]', timeout=4000)
+            assert page.locator('#accountRows button[aria-current=true]').count() == 1
+            assert page.locator('main').bounding_box()['x'] >= 220
+        page.evaluate("desktopDispatch('rail')")
+        assert not page.locator('#sidebar').is_visible()
+        page.click('#sideToggle')
+        page.click('#filtersBtn')
+        page.wait_for_selector('#choices[open]', timeout=5000)
+        for path in ('combined', 'detail?sender=test@example.org'):
+            page.goto(f'{server_url}/{path}')
+            assert page.locator('#sidebar').is_visible()
+        page.set_viewport_size({'width': 640, 'height': 640})
+        assert not page.locator('#sidebar').is_visible()
+        page.click('#sideToggle')
+        assert page.locator('#sidebar').is_visible()
+        page.mouse.click(500, 300)
+        assert not page.locator('#sidebar').is_visible()
+        assert not errors
+    finally:
+        page.close()

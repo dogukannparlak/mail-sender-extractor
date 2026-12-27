@@ -120,7 +120,7 @@ def sync(labels, toggles, snapshot):
             if key in toggles:
                 flag, alternate = toggles[key]
                 item.setTitle_(alternate if snapshot.get(flag) else originals[key])
-            enabled = key in ('browser', 'short', 'zoomIn', 'zoomOut')
+            enabled = key in ('browser', 'short', 'zoomIn', 'zoomOut', 'rail')
             if not snapshot.get('detail'):
                 enabled |= key.startswith('/') or bool(snapshot.get(key))
                 if key == '/api/export/csv':

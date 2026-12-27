@@ -97,7 +97,11 @@ async function scanFromMenuBar() {
 
 loadAccounts().then(async () => {
   if (location.hash === '#add') { history.replaceState(null, '', '/'); addAccount(); }
-  else if (!await scanFromMenuBar()) await checkOnOpen();
+  else if (location.hash === '#filters' || location.hash === '#history') {
+    const action = location.hash === '#filters' ? showRules : showHistory;
+    history.replaceState(null, '', '/');
+    await action();
+  } else if (!await scanFromMenuBar()) await checkOnOpen();
 })
   .catch(err => notifyError(t('account.load_failed'), err));
 
