@@ -13,6 +13,16 @@
     const a = e.target.closest && e.target.closest('a[href]');
     if (!a || e.defaultPrevented) return;
     if (isExternal(a)) { e.preventDefault(); openExternal(a.href); return; }
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.hasAttribute('download')) return;
+    if (a.getAttribute('href') === '/' && location.pathname === '/') {
+      e.preventDefault();
+      return;
+    }
+    if (a.origin === location.origin && (inApp || a.target !== '_blank') &&
+        !a.getAttribute('href').startsWith('#') && window.canLeavePage?.() === false) {
+      e.preventDefault();
+      return;
+    }
     if (inApp && a.target === '_blank') a.removeAttribute('target');  // sayfalar yeni pencere değil, aynı pencerede açılır
   });
 
@@ -31,6 +41,8 @@
 
   // Menüden ve sayfalardan: seçili hesabı koruyarak başka sayfaya geç.
   window.appGo = function (path) {
+    if (path === '/' && location.pathname === '/') { closeMobileRail(); return; }
+    if (window.canLeavePage?.(path) === false) return;
     location.href = path;  // etkin hesap sunucuda; adreste hesap taşımaya gerek yok
   };
 
@@ -40,9 +52,15 @@
     return (await res.json()).active;
   }
 
-  // Alt sayfalardaki hesap seçici: önce sunucuya yaz, sonra sayfayı yeni hesapla yenile.
+  // Ayarlar gibi hesap değişimini yerinde uygulayan ekranları yeniden yükleme.
   window.setActiveAccount = async function (account, destination = location.pathname) {
-    await localRequest('/api/active-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
+    const stay = destination === location.pathname && typeof window.onActiveAccountChanged === 'function';
+    const picker = document.getElementById('accountPick');
+    if (picker) picker.value = document.documentElement.dataset.account;
+    if (!stay && window.canLeavePage?.(destination) === false) return;
+    const response = await localRequest('/api/active-account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) });
+    if (!response.ok) return appToast(t('err.unexpected'), true);
+    if (stay) return window.onActiveAccountChanged(account);
     location.href = destination;  // ?account= kalmasın: sunucudaki etkin hesap geçerli
   };
 
@@ -52,7 +70,7 @@
     if (!current) return;
     try {
       const active = await activeAccount();
-      if (!active || active === current) return;
+      if (!active || active === current || current !== (window.currentAccount?.() || document.documentElement.dataset.account)) return;
       if (typeof window.onActiveAccountChanged === 'function') window.onActiveAccountChanged(active);
       else location.href = location.pathname;
     } catch (err) { /* sunucuya ulaşılamıyorsa bir sonraki yoklamada tekrar denenir */ }

@@ -22,10 +22,50 @@ async function run(action) {
   try { await action(); } catch (err) { show(err.message, true); }
 }
 
-document.getElementById('settingsForm').addEventListener('submit', e => {
+const settingsForm = document.getElementById('settingsForm');
+const settingsSnapshot = () => JSON.stringify([...new FormData(settingsForm)]);
+let savedSettings = settingsSnapshot();
+let leaving = false;
+function isSettingsDirty() {
+  return settingsSnapshot() !== savedSettings;
+}
+window.canLeavePage = destination => {
+  if (destination?.startsWith('/settings#') || !isSettingsDirty()) return true;
+  leaving = confirm(t('settings.leave'));
+  return leaving;
+};
+window.addEventListener('beforeunload', event => {
+  if (!leaving && isSettingsDirty()) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+window.addEventListener('pageshow', () => { leaving = false; });
+window.onActiveAccountChanged = async account => {
+  document.documentElement.dataset.account = account;
+  for (const id of ['accountPick', 'csvAccount']) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+    if (![...select.options].some(option => option.value === account)) select.add(new Option(account, account));
+    select.value = account;
+  }
+  document.dispatchEvent(new Event('accountchange'));
+  const badge = document.getElementById('notifCount');
+  badge.hidden = true;
+  try {
+    const response = await localRequest('/api/notifications/unread?account=' + encodeURIComponent(account));
+    if (!response.ok) return;
+    const {unread} = await response.json();
+    if (document.documentElement.dataset.account !== account) return;
+    badge.textContent = unread;
+    badge.hidden = !unread;
+  } catch { /* Keep another account's count hidden while offline. */ }
+};
+settingsForm.addEventListener('submit', e => {
   e.preventDefault();
   const form = e.target;
   const language = form.LANGUAGE.value;
+  const submitted = settingsSnapshot();
   run(async () => {
     await post('/api/settings', {
       LANGUAGE: language, DEFAULT_SCOPE: form.DEFAULT_SCOPE.value,
@@ -35,6 +75,13 @@ document.getElementById('settingsForm').addEventListener('submit', e => {
       RUN_IN_BACKGROUND: form.RUN_IN_BACKGROUND.type === 'checkbox' ? (form.RUN_IN_BACKGROUND.checked ? '1' : '0') : form.RUN_IN_BACKGROUND.value,
       BACKGROUND_CHECK_MINUTES: form.BACKGROUND_CHECK_MINUTES.value,
     });
+    savedSettings = submitted;
+    if (isSettingsDirty()) return;
+    for (const field of form.elements) {
+      if (field.type === 'checkbox') field.defaultChecked = field.checked;
+      else if (field.options) for (const option of field.options) option.defaultSelected = option.selected;
+      else if (field.tagName === 'INPUT') field.defaultValue = field.value;
+    }
     if (language) { document.cookie = `lang=${language}; path=/; max-age=${365 * 24 * 3600}; SameSite=Lax`; location.reload(); return; }
     show(t('settings.saved'));
   });

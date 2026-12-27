@@ -1,7 +1,6 @@
 {% from '_icons.html' import icon %}
 {% include '_sidebar.html' %}
 <header class="topbar">
-  <a href="/" class="back">{{ icon('back') }}{{ t('nav.back') }}</a>
   {% include '_side_toggle.html' %}
   <label class="language-pick" title="{{ t('lang.label') }}">{{ icon('language') }}
     <select id="languageSelect" aria-label="{{ t('lang.label') }}">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>

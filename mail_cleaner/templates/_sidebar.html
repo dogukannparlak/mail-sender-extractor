@@ -1,10 +1,10 @@
 {% from '_icons.html' import icon %}
-<aside id="sidebar">
+<aside id="sidebar" aria-label="{{ t('nav.menu') }}">
+  <a class="log-link" href="/"{% if request.path == '/' %} aria-current="page"{% endif %}>{{ icon('home') }}{{ t('nav.home') }}</a>
   <h2>{{ t('desk.accounts') }}</h2>
   <a class="log-link" id="combinedLink" href="/combined"{% if request.path == '/combined' %} aria-current="page"{% endif %} hidden>{{ t('summary.all') }}</a>
   <div id="accountRows"></div>
-  <h2>{{ t('nav.pages') }}</h2>
-  <nav class="header-links" aria-label="{{ t('nav.pages') }}">
+  <nav class="header-links" aria-label="{{ t('nav.menu') }}">
   <a href="/subscriptions"{% if request.path == '/subscriptions' %} aria-current="page"{% endif %} class="log-link" data-page="subscriptions">{{ icon('subscription') }}{{ t('nav.subscriptions') }}</a>
   <a href="/notifications"{% if request.path == '/notifications' %} aria-current="page"{% endif %} class="log-link" id="notifLink" data-page="notifications">{{ icon('notification') }}{{ t('nav.notifications') }}<span class="count-badge" id="notifCount"{% if not unread_notifications %} hidden{% endif %}>{{ unread_notifications }}</span></a>
   <a href="/activity-log"{% if request.path == '/activity-log' %} aria-current="page"{% endif %} class="log-link" data-page="activity-log">{{ icon('log') }}{{ t('nav.activity_log') }}</a>

@@ -12,6 +12,10 @@ function tn(key, count, params) {
 
 // Dil seçici: seçimi çerezde saklar, sayfayı o dilde yeniden yükler.
 function setLanguage(code) {
+  if (window.canLeavePage?.() === false) {
+    document.getElementById('languageSelect').value = window.LANG;
+    return;
+  }
   document.cookie = `lang=${code}; path=/; max-age=${365 * 24 * 3600}; SameSite=Lax`;
   location.reload();
 }

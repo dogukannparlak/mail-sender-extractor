@@ -69,8 +69,8 @@ def build_menu(window, language):
                 action('read', 'Okundu olarak işaretle', 'Mark as Read'),
                 action('deleteBtn', 'Çöpe taşı…', 'Move to Trash…')]),
             action('historyBtn', 'Son posta işlemini geri al…', 'Undo Last Mail Action…')]),
-        Menu(tr('Sayfalar', 'Pages'), [
-            action('/', 'Gönderenler', 'Senders'), action('/combined', 'Tüm hesaplar', 'All Accounts'),
+        Menu(tr('Git', 'Go'), [
+            action('/', 'Ana Sayfa', 'Home'), action('/combined', 'Tüm hesaplar', 'All Accounts'),
             action('/subscriptions', 'Abonelikler', 'Subscriptions'),
             action('/notifications', 'Bildirimler', 'Notifications'),
             action('/activity-log', 'Etkinlik günlüğü', 'Activity Log'),

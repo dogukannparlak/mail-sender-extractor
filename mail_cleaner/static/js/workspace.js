@@ -71,8 +71,7 @@ $('saveView').onclick = async () => {
   const name = el('input',{required:true,maxlength:80,placeholder:t('desk.name')});
   const current = accountGuard();
   if (!await choose(t('desk.save'),[name]) || !current() || !name.value.trim()) return;
-  const values = Object.fromEntries(controls.map(k => [k,$(k).value]));
-  values.categories = $('categorySelect').values();
+  const values = captureView();
   if (Object.hasOwn(views,name.value.trim()) && !await confirmDialog({title:t('desk.save'),lines:[name.value],confirmLabel:t('settings.save')})) return;
   if (current()) await loadViews({name:name.value.trim(),values});
 };
@@ -87,6 +86,12 @@ $('saved').onchange = () => {
   const values = views[$('saved').value];
   $('dropView').hidden = !values;
   if (!values || state.busy) return;
+  applyView(values);
+};
+function captureView() {
+  return {...Object.fromEntries(controls.map(k => [k, $(k).value])), categories: $('categorySelect').values()};
+}
+function applyView(values) {
   for (const id of controls) {
     const input = $(id);
     if (typeof values[id] !== 'string') continue;
@@ -95,7 +100,32 @@ $('saved').onchange = () => {
   }
   $('categorySelect').restore(values.categories || []);
   $('categorySelect').dispatchEvent(new Event('change'));
-};
+}
+
+// Özel kategori kontrolü main.js içinde hazır olduğunda ilk görünümü al.
+let defaultView;
+history.scrollRestoration = 'manual';
+function rememberView() {
+  if (!state.account || !state.data) return;
+  const view = {...captureView(), scrollY: window.scrollY};
+  sessionStorage.setItem('view:' + state.account, JSON.stringify(view));
+}
+function restoreView(account) {
+  defaultView ??= captureView();
+  let view;
+  try { view = JSON.parse(sessionStorage.getItem('view:' + account)); }
+  catch { /* Ignore an unreadable snapshot. */ }
+  applyView({...defaultView, ...view});
+  return view?.scrollY || 0;
+}
+window.addEventListener('pagehide', () => {
+  rememberView();
+  state.selected.clear();
+});
+window.addEventListener('pageshow', e => {
+  if (e.persisted && state.data) render();
+});
+window.canLeavePage = () => !state.selected.size || confirm(t('select.leave'));
 
 function choose(title, nodes, label = t('desk.continue')) {
   const dialog = $('choices');
@@ -136,7 +166,7 @@ function commandPalette() {
 $('paletteBtn').onclick = commandPalette;
 function findSender() { $('searchInput').focus(); $('searchInput').select(); }
 document.addEventListener('keydown', e => {
-  if (e.isComposing || document.querySelector('dialog[open]')) return;
+  if ((narrowRail.matches && !railHidden()) || e.isComposing || document.querySelector('dialog[open]')) return;
   const key = e.key.toLowerCase();
   if (e.metaKey || e.ctrlKey) {
     if (key === 'k' || key === 'f') { e.preventDefault(); key === 'k' ? commandPalette() : findSender(); }

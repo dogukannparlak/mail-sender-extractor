@@ -41,6 +41,7 @@ async function loadAccounts(preferred = null) {
 
 // Hesap değişince her şey sıfırlanır: seçim, önizlemeler, açık paneller başka hesaba aittir.
 async function switchAccount(account, publish = true) {
+  rememberView();
   closePreview(true);
   state.account = account;
   state.accountVersion++;
@@ -54,6 +55,7 @@ async function switchAccount(account, publish = true) {
   state.selected.clear();
   state.previewCache.clear();
   state.openPanels.clear();
+  const scrollPosition = restoreView(account);
   clearNotice();  // önceki hesabın bildirimi (ör. "Tarama tamamlandı") yeni hesaba ait değil
   renderAccounts();
   if (!account) {
@@ -69,6 +71,7 @@ async function switchAccount(account, publish = true) {
   if (publish) api('/api/active-account', { account }).catch(() => { /* kaydedilemese de bu pencere çalışır */ });
   await load();
   if (!current()) return;
+  window.scrollTo(0, scrollPosition);
   await refreshUndo();
   if (current() && !await resumeMutation() && current()) await resumeScanIfRunning();
 }
@@ -177,4 +180,4 @@ async function refreshSummary() {
   } catch { /* Yerel özet geçici olarak erişilemiyorsa son görünümü koru. */ }
 }
 
-setInterval(() => { if (!document.hidden) refreshSummary(); }, 5000);
+startSummaryPolling(refreshSummary);

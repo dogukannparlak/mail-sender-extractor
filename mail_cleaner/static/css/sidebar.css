@@ -1,9 +1,9 @@
 body { --rail: 220px; --panel: color-mix(in srgb, var(--card) 66%, var(--bg)); }
 body.hide-rail { --rail: 0px; }
-#sidebar { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--panel); border-right: 1px solid var(--border); overflow: auto; padding: 20px 12px; z-index: 11; }
+#sidebar { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--panel); border-right: 1px solid var(--border); overflow: auto; padding: 20px 12px; z-index: 31; }
 #sidebar h2 { text-transform: uppercase; color: var(--muted); font-weight: 600; font-size: 11px; letter-spacing: .07em; margin: 9px 10px; }
-#sidebar h2:not(:first-child) { margin-top: 30px; }
-#sidebar .header-links { display: grid; gap: 3px; }
+#sidebar h2:not(:first-child) { margin-top: 20px; }
+#sidebar .header-links { display: grid; gap: 3px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 #sidebar .log-link, #accountRows button { display:flex; align-items:center; text-align:left; padding: 9px 10px; width:100%; border:0; border-radius:8px; background:none; font-size:13px; font-weight:500; color:var(--text); gap:6px; text-decoration:none; }
 #accountRows .email { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
 #accountRows small { margin-left:auto; font-variant-numeric:tabular-nums; }
@@ -24,4 +24,14 @@ body.hide-rail { --rail: 0px; }
  body {--rail:0px;}
  #sidebar {display:none;}
  body.show-rail #sidebar {display:block; width:min(270px,80vw); box-shadow:0 8px 25px #0003;}
+}
+#sidebar a[aria-current=page] { box-shadow: inset 3px 0 var(--accent-text); }
+.top-home { display:none; align-items:center; justify-content:center; width:32px; height:32px; border-radius:8px; color:var(--text); }
+.top-home .ico { margin:0; width:18px; height:18px; }
+.top-home:hover { background:var(--accent-soft); }
+#sideToggle[aria-expanded=false] + .top-home { display:inline-flex; }
+#sidebar :focus-visible, .top-home:focus-visible { outline:2px solid var(--accent-text); outline-offset:1px; }
+@media(max-width:899px) {
+  body.show-rail { overflow:hidden; }
+  body.show-rail::before { content:""; position:fixed; inset:0; z-index:30; background:#0003; }
 }

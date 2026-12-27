@@ -45,7 +45,8 @@
     <input type="hidden" name="BACKGROUND_CHECK_MINUTES" value="{{ values.BACKGROUND_CHECK_MINUTES }}">
     {% endif %}
     <label class="check"><input type="checkbox" name="COMPACT_FILES" value="1"{% if values.COMPACT_FILES == '1' %} checked{% endif %}> {{ t('settings.compact') }}</label>
-    <div><button type="submit">{{ t('settings.save') }}</button></div>
+    <div><button type="submit">{{ t('settings.save') }}</button>
+      <button type="reset">{{ t('common.cancel') }}</button></div>
   </form>
 
   <h2>{{ t('settings.data') }}</h2>

@@ -708,3 +708,142 @@ def test_partial_scan_failure_retries_only_failed_account(ui_page, monkeypatch):
     page.get_by_role('button', name='Başarısızları tekrar dene').click()
     page.wait_for_selector('#notice >> text=1 hesabın taraması tamamlandı')
     assert calls == [('demo@ornek.example', True), ('is@ornek.example', True), ('is@ornek.example', True)]
+
+
+@pytest.mark.parametrize('width', [900, 640, 390])
+def test_home_from_all_pages(ui_browser, server_url, demo_mode, width):
+    page = ui_browser.new_page(viewport={'width': width, 'height': 650})
+    page.set_default_timeout(5000)
+    account = 'is@ornek.example'
+    accounts.set_active(account)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    try:
+        for path in ('settings', 'subscriptions', 'notifications', 'help', 'activity-log',
+                     'combined', 'insights', f'detail?account={account}&sender=test@example.org&scope=inbox'):
+            page.goto(f'{server_url}/{path}')
+            home = page.get_by_role('link', name='Ana Sayfa', exact=True)
+            assert home.count() == 1, path
+            assert not page.locator('.back').count()
+            home.click()
+            page.wait_for_function("document.querySelector('#accountSelect')?.value === 'is@ornek.example'")
+            assert page.get_by_role('link', name='Ana Sayfa', exact=True).get_attribute('aria-current') == 'page'
+        assert not errors
+    finally:
+        page.close()
+
+
+def test_narrow_panel_focus_and_desktop_preference(ui_browser, server_url, demo_mode):
+    page = ui_browser.new_page(viewport={'width': 640, 'height': 650})
+    try:
+        page.goto(server_url + '/settings')
+        page.click('#sideToggle')
+        assert page.evaluate("document.activeElement.pathname") == '/settings'
+        for key in ['Tab'] * 15 + ['Shift+Tab'] * 15:
+            page.keyboard.press(key)
+            assert page.evaluate("!!document.activeElement.closest('#sidebar')")
+        page.keyboard.press('Escape')
+        assert page.evaluate("document.activeElement.id") == 'sideToggle'
+        page.click('#sideToggle')
+        page.set_viewport_size({'width': 900, 'height': 650})
+        page.wait_for_function("!document.body.classList.contains('show-rail')")
+        assert page.evaluate('document.activeElement.id') == 'sideToggle'
+        page.click('#sideToggle')
+        assert page.locator('.top-home').is_visible()
+        page.click('.top-home')
+        assert not page.locator('#sidebar').is_visible()
+    finally:
+        page.close()
+
+
+def test_live_summary_and_unsaved_settings(ui_browser, server_url, demo_mode):
+    page = ui_browser.new_page()
+    page.set_default_timeout(6000)
+    try:
+        page.goto(server_url + '/settings')
+        quota = page.locator('[name=GMAIL_QUOTA_PER_MINUTE]')
+        initial = quota.input_value()
+        quota.fill('4321')
+        state.record_check('is@ornek.example', unread=123)
+        accounts.set_active('is@ornek.example')
+        page.evaluate("window.dispatchEvent(new Event('focus'))")
+        page.wait_for_selector('#accountRows button[aria-current=true] small:text-is("123")')
+        assert page.input_value('#accountPick') == page.input_value('#csvAccount') == 'is@ornek.example'
+        assert quota.input_value() == '4321'
+        dialogs = []
+        def cancel(dialog):
+            dialogs.append(dialog.message)
+            dialog.dismiss()
+        page.on('dialog', cancel)
+        page.click('#sidebar a[href="/"]')
+        page.evaluate("appGo('/help')")
+        assert len(dialogs) == 2 and quota.input_value() == '4321'
+        page.click('#settingsForm button[type=reset]')
+        assert quota.input_value() == initial
+        assert not page.evaluate('isSettingsDirty()')
+        page.click('#sidebar a[href="/"]')
+        page.wait_for_selector('#accountSelect')
+        assert len(dialogs) == 2
+    finally:
+        page.close()
+
+
+def test_home_preserves_view_per_account_without_selection(ui_page):
+    page = ui_page
+    page.set_default_timeout(5000)
+    page.fill('#searchInput', 'example')
+    page.select_option('#sortSelect', 'name_asc')
+    page.locator('.sender-checkbox').first.check()
+    page.click('#sidebar a[href="/"]')
+    assert page.locator('.sender-checkbox:checked').count() == 1
+    dialogs = []
+    def leave(dialog):
+        dialogs.append(dialog.message)
+        dialog.accept()
+    page.on('dialog', leave)
+    page.evaluate('window.scrollTo(0, 150)')
+    position = page.evaluate('window.scrollY')
+    assert position > 0
+    page.click('#sidebar a[href="/help"]')
+    assert len(dialogs) == 1
+    page.click('#sideToggle')
+    page.click('.top-home')
+    page.wait_for_selector('.sender-checkbox')
+    assert page.input_value('#searchInput') == 'example'
+    assert page.input_value('#sortSelect') == 'name_asc'
+    assert page.locator('.sender-checkbox:checked').count() == 0
+    assert not page.locator('#sidebar').is_visible()
+    assert abs(page.evaluate('window.scrollY') - position) < 3
+    page.select_option('#accountSelect', 'is@ornek.example')
+    assert page.input_value('#searchInput') == ''
+    assert page.input_value('#sortSelect') == 'count_desc'
+    page.select_option('#accountSelect', 'demo@ornek.example')
+    assert page.input_value('#searchInput') == 'example'
+
+
+@pytest.mark.parametrize('lang, home, menu', [('tr', 'Ana Sayfa', 'Ana menü'), ('en', 'Home', 'Main menu')])
+def test_home_palette_and_menu(ui_browser, server_url, demo_mode, lang, home, menu):
+    page = ui_browser.new_page()
+    try:
+        page.goto(f'{server_url}/?lang={lang}')
+        page.wait_for_selector('#accountRows button')
+        assert page.get_by_role('navigation', name=menu).count() == 1
+        page.click('#paletteBtn')
+        assert page.locator('#choices').get_by_role('button', name=home, exact=True).count() == 1
+    finally:
+        page.close()
+
+
+def test_settings_summary_timer_without_scan(ui_browser, server_url, demo_mode):
+    page = ui_browser.new_page()
+    scans = []
+    page.on('request', lambda req: scans.append(req.url) if '/api/scan' in req.url else None)
+    try:
+        page.goto(server_url + '/settings')
+        page.fill('[name=GMAIL_QUOTA_PER_MINUTE]', '4321')
+        state.record_check('demo@ornek.example', unread=123)
+        page.wait_for_selector('#accountRows small:text-is("123")', timeout=8000)
+        assert not scans
+        assert page.input_value('[name=GMAIL_QUOTA_PER_MINUTE]') == '4321'
+    finally:
+        page.close()

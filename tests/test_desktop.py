@@ -47,3 +47,16 @@ def test_update_rollback_and_failed_signature(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         updater.swap(app, candidate, False, lambda *args: True)
     assert app.read_text() == '1.0.0'
+
+
+def test_localized_go_menu(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from mail_cleaner import commands
+
+    menu = SimpleNamespace(Menu=lambda title, items: (title, items), MenuAction=lambda name, callback: name)
+    monkeypatch.setitem(sys.modules, 'webview.menu', menu)
+    for language, go, home in [('tr', 'Git', 'Ana Sayfa'), ('en', 'Go', 'Home')]:
+        menus, labels, _ = commands.build_menu(None, language)
+        assert dict(menus)[go][0] == home
+        assert labels[home] == '/'
