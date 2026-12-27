@@ -176,10 +176,10 @@ function createRow(rowData) {
   });
   checkbox.rowMembers = selectable;
 
-  const panel = el('div', { class: 'sender-preview', id: `panel-${rowData.key.replace(/[^a-zA-Z0-9_-]/g, '_')}` });
+  const panel = el('div', { class: 'sender-preview', id: `panel-${encodeURIComponent(rowData.key)}` });
   const previewBtn = el('button', {
     type: 'button', class: 'small-btn', 'data-role': 'preview',
-    'aria-expanded': 'false', 'aria-controls': panel.id,
+    'aria-expanded': 'false', 'aria-controls': panel.id, 'data-inline-panel': single ? panel.id : null,
     'aria-label': t(single ? 'row.preview_aria' : 'row.show_addresses_aria', { name: rowData.label }),
     onclick: () => single && wideReader.matches ? previewSender(g) : togglePanel(rowData, panel, previewBtn),
   }, single ? t('row.preview') : t('row.addresses'));
@@ -226,11 +226,11 @@ function createRow(rowData) {
   row.querySelector('.sender-count').append(el('small', { title: t('desk.size') }, size));
   if (single) {
     info.addEventListener('click', () => previewBtn.click());
-    if (state.reader?.gonderen === g.gonderen) row.classList.add('reading');
+    syncPreviewButtons(row);
   }
   syncRowCheckbox(checkbox);
 
-  if (state.openPanels.has(rowData.key)) togglePanel(rowData, panel, previewBtn, true);
+  if ((!single || !wideReader.matches) && state.openPanels.has(rowData.key)) togglePanel(rowData, panel, previewBtn, true);
   return el('div', { class: 'sender-item' }, row, panel);
 }
 

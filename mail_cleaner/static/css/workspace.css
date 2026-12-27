@@ -13,7 +13,6 @@ header { padding:14px 22px; gap:12px; }
 .scan-actions { display:flex; gap:6px; flex-wrap:wrap; }
 .scan-actions button { font-size:13px; padding:7px 11px; }
 #sideToggle {display:flex;align-items:center;}
-#paletteBtn {margin-left:auto;}
 main {max-width:1280px; padding:16px 22px calc(var(--bar-height) + 28px);}
 .action-bar { left:var(--rail); right:var(--reader); justify-content:flex-start; padding:10px 22px; }
 .sender-count small {display:block; font-size:10px; margin-top:4px; white-space:nowrap; }
@@ -44,9 +43,61 @@ main {max-width:1280px; padding:16px 22px calc(var(--bar-height) + 28px);}
 }
 @media(max-width:899px) {
  header,main,.action-bar {padding-inline:12px;}
- .account-bar {max-width:100%;}
  #accountSelect {max-width:100%;}
 }
 @media(prefers-reduced-motion:reduce) { * {scroll-behavior:auto;} }
 body.dense .sender-row { padding-block: 3px; min-height: 36px; gap: 6px; }
 body.dense .sender-row .small-btn { padding-block: 2px; }
+
+/* Search and scan stay available while the list scrolls. */
+header { padding-block:12px; }
+#searchInput { min-width:120px; height:35px; }
+.scan-actions { position:relative; gap:0; }
+#scanBtn { border-radius:8px 0 0 8px; }
+#scanMenuBtn { padding-inline:10px; border-left-color:#fff6; border-radius:0 8px 8px 0; }
+#scanBtn, #scanMenuBtn, #moreTools summary { height:35px; }
+#moreTools { position:relative; }
+#moreTools summary {
+  display:grid; place-items:center; width:36px; border:1px solid var(--border); border-radius:8px;
+  background:var(--card); cursor:pointer; list-style:none; font-size:13px;
+}
+#moreTools summary::-webkit-details-marker { display:none; }
+#scanMenu:not([hidden]), .more-tools {
+  position:absolute; z-index:2; top:calc(100% + 6px); right:0; display:grid; gap:3px;
+  width:max-content; max-width:calc(100vw - 80px); max-height:60vh; overflow:auto;
+  padding:6px; border:1px solid var(--border); border-radius:10px; background:var(--card);
+  box-shadow:0 6px 20px #0002;
+}
+#scanMenu button, .more-tools button { text-align:left; border:0; padding:9px 12px; font-size:13px; white-space:normal; }
+.more-tools .language-pick { padding:6px 12px; }
+.scan-summary { display:flex; gap:5px 12px; flex-wrap:wrap; align-items:baseline; color:var(--muted); font-size:13px; margin-bottom:12px; }
+#grandTotal { color:var(--text); }
+#mailSummary:not([hidden]) { background:none; margin:0 0 0 auto; padding:0; border:0; font-size:12px; }
+#extraFilters[hidden] { display:none; }
+#extraFilters { border:1px solid var(--border); background:var(--card); padding:12px; border-radius:10px; }
+#filterToggle[aria-expanded=true] { color:var(--accent-text); background:var(--accent-soft); }
+.toolbar > label:first-child { margin-right:auto; }
+.toolbar .tool { max-width:100%; }
+.toolbar select { min-width:0; max-width:100%; }
+.action-bar { padding-block:8px; }
+.action-bar:not(.has-selection) :is(#actionsBtn,#unsubBtn,#deleteBtn), #trashUnsubBtn:disabled { display:none; }
+.scope-label { font-size:12px; color:var(--muted); margin-left:auto; }
+#scopeSelect { max-width: min(245px, 42vw); }
+#selectedInfo { overflow-wrap:anywhere; }
+#senders :is(button,input,a), .sender-row { scroll-margin-block:var(--notice-top,70px) var(--bar-height,64px); }
+@media(min-width:900px) {
+  body:not(.hide-rail) #accountSelect { display:none; }
+}
+@media(max-width:640px) {
+  header { position:relative; }
+  #searchInput { order:1; flex:1 1 40%; }
+  #accountSelect { flex:1 1 40%; min-width:130px; max-width:100%; }
+  .scan-actions { order:2; margin-left:auto; position:static; }
+  #scanMenu:not([hidden]) { right:12px; max-width:calc(100vw - 24px); }
+  #selectedInfo { flex-basis:100%; }
+  .scope-label { margin-left:0; }
+  #cancelScanBtn { order:3; }
+  #scopeSelect { max-width:65%; }
+  .toolbar .tool { white-space:normal; }
+  #senders :is(button,input,a), .sender-row { scroll-margin-top:8px; }
+}

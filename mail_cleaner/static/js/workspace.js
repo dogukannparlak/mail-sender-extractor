@@ -1,5 +1,15 @@
 // Account navigation and read-only sender details
 const wideReader = matchMedia('(min-width:1100px)');
+function syncPreviewButtons(root = document) {
+  for (const btn of root.querySelectorAll('button[data-inline-panel]')) {
+    const row = btn.closest('.sender-row');
+    const reading = wideReader.matches && !$('reader').hidden && state.reader?.gonderen === row.dataset.key;
+    const inlineOpen = !wideReader.matches && state.openPanels.has(row.dataset.key);
+    btn.setAttribute('aria-controls', wideReader.matches ? 'reader' : btn.dataset.inlinePanel);
+    btn.setAttribute('aria-expanded', String(reading || inlineOpen));
+    row.classList.toggle('reading', reading);
+  }
+}
 function closePreview(clear = false) {
   document.body.classList.remove('reading');
   $('reader').hidden = true;
@@ -9,7 +19,7 @@ function closePreview(clear = false) {
     $('readerBody').textContent = t('desk.choose');
     $('detach').disabled = true;
   }
-  document.querySelectorAll('.sender-row.reading').forEach(r => r.classList.remove('reading'));
+  syncPreviewButtons();
 }
 function previewSender(g) {
   if (!wideReader.matches) return;
@@ -24,7 +34,7 @@ function previewSender(g) {
   $('readerBody').replaceChildren(el('strong',{},g.ad || g.gonderen),
     g.ad ? el('p',{class:'muted'},g.gonderen) : '',
     el('p',{},tn('unit.mail',g.mail_sayisi), Number.isInteger(g.ekli) ? ' · '+t('row.attached',{count:g.ekli}) : ''),slot);
-  document.querySelectorAll('.sender-row').forEach(r => r.classList.toggle('reading',r.dataset.key === g.gonderen));
+  syncPreviewButtons();
   loadPreviewInto(slot,g.gonderen);
 }
 function toggleReader() {
@@ -36,7 +46,16 @@ function toggleReader() {
 }
 $('closeReader').onclick = () => closePreview();
 $('previewToggle').onclick = toggleReader;
-wideReader.addEventListener('change', () => closePreview(true));
+wideReader.addEventListener('change', () => {
+  if (wideReader.matches && state.viewMode === 'address') {
+    state.openPanels.clear();
+    for (const panel of document.querySelectorAll('.sender-preview.open')) {
+      panel.classList.remove('open');
+      panel.closest('.sender-item').querySelector('[data-role="preview"]').textContent = t('row.preview');
+    }
+  }
+  closePreview(true);
+});
 $('detach').onclick = () => detachSender(state.reader);
 function detachSender(g) {
   if (!g) return;
@@ -44,9 +63,6 @@ function detachSender(g) {
   if (window.pywebview?.api?.detail) window.pywebview.api.detail(state.account, g.gonderen, state.scope);
   else window.open('/detail?' + args,'_blank','noopener');
 };
-new ResizeObserver(([entry]) => document.documentElement.style.setProperty('--bar-height',
-  (entry.target.offsetHeight+8)+'px')).observe(document.querySelector('.action-bar'));
-
 // Saved views live in the account folder because the desktop port changes on launch.
 let views = {};
 const controls = ['searchInput','viewSelect','sortSelect','scopeSelect','quietFilter','freqFilter','linkFilter','smart'];

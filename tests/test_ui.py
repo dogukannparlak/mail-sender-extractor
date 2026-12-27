@@ -127,6 +127,7 @@ def test_empty_filter_offers_reset(ui_page):
 
 def test_category_and_unsubscribe_filters(ui_page):
     page = ui_page
+    page.click('#filterToggle')
     pick_multi(page, '#categorySelect', 'kisisel')
     # Alt satır "adres · son mail <tarih>" biçiminde; yalnız adres karşılaştırılır.
     shown = [text.split(' · ')[0] for text in page.locator('.sender-email').all_inner_texts()]
@@ -154,6 +155,7 @@ def test_quiet_and_frequency_filters(ui_page):
         return sorted(t.split(' · ')[0] for t in page.locator('.sender-email').all_inner_texts())
 
     checked = 0
+    page.click('#filterToggle')
     for months in ('1', '3', '6', '12'):
         page.select_option('#quietFilter', months)
         expected = sorted(g['gonderen'] for g in senders if g.get('son_mail') and now - g['son_mail'] >= int(months) * month)
@@ -268,7 +270,7 @@ def test_switching_accounts_shows_that_accounts_list(ui_page):
     assert page.input_value('#accountSelect') == 'demo@ornek.example'
     row(page, 'kampanya@ornekmarket.example').locator('.sender-checkbox').check()
 
-    page.select_option('#accountSelect', 'is@ornek.example')
+    page.click('#accountRows button[title="is@ornek.example"]')
     page.wait_for_selector('text=Henüz veri yok')
     page.click('#scanBtn')
     page.wait_for_selector('#notice >> text=Tarama tamamlandı')
@@ -278,7 +280,7 @@ def test_switching_accounts_shows_that_accounts_list(ui_page):
     # Seçim önceki hesaba aitti; yeni hesapta seçim yok.
     assert page.inner_text('#selectedInfo') == 'is@ornek.example · Seçim yok'
 
-    page.select_option('#accountSelect', 'demo@ornek.example')
+    page.click('#accountRows button[title="demo@ornek.example"]')
     # Liste yeniden çizilene kadar eski hesabın satırları ekranda durur; beklemeden saymak yarışa girer.
     row(page, 'kampanya@ornekmarket.example').wait_for()
     assert row(page, 'kampanya@ornekmarket.example').count() == 1
@@ -295,6 +297,7 @@ def test_confirm_dialog_names_the_account(ui_page):
 
 def test_add_account_is_explained_in_demo(ui_page):
     page = ui_page
+    page.click('#moreTools summary')
     page.click('#addAccountBtn')
     page.wait_for_selector('#notice.error >> text=Demo modunda hesap eklenmez')
 
@@ -310,8 +313,9 @@ def test_add_account_dialog_offers_file_and_pending_accounts(ui_browser, server_
     context = ui_browser.new_context()
     page = context.new_page()
     page.goto(server_url)
-    page.wait_for_selector('#accountSelect:not([hidden])')
+    page.wait_for_selector('#accountRows button')
 
+    page.click('#moreTools summary')
     page.click('#addAccountBtn')
     page.wait_for_selector('#addAccountDialog[open]')
     assert page.locator('#clientFileInput').is_visible()
@@ -519,10 +523,11 @@ def test_activity_log_month_summary_keeps_its_own_rows(ui_page, server_url, monk
 
 def test_language_picker_switches_the_whole_page_and_is_remembered(ui_page, server_url):
     page = ui_page
-    assert page.locator('#scanBtn').inner_text() == 'Gelen Kutusunu Tara'
+    assert page.locator('#scanBtn').inner_text() == 'Postaları tara'
 
+    page.click('#moreTools summary')
     page.select_option('#languageSelect', 'en')
-    page.wait_for_selector('#scanBtn:has-text("Scan inbox")')
+    page.wait_for_selector('#scanBtn:has-text("Scan mail")')
     page.click('#scanBtn')
     page.wait_for_selector('#notice >> text=Scan finished')
     assert page.locator('html').get_attribute('lang') == 'en'
@@ -539,6 +544,7 @@ def test_summary_attachments_and_combined_view(ui_browser, server_url, demo_mode
     monkeypatch.setattr(web.settings, 'count_attachments', True)
     context, page = _open(ui_browser, server_url)
     try:
+        page.click('#scanMenuBtn')
         page.click('#checkNewBtn')
         count = sum({'INBOX', 'UNREAD'} <= msg['labels'] for box in demo_mode.values() for msg in box.store.values())
         page.wait_for_selector(f'#mailSummary >> text={count} okunmamış mail', timeout=6000)
@@ -584,7 +590,7 @@ def test_panel_details_and_commands(ui_page):
     page.keyboard.press('Escape')
     page.wait_for_selector('#choices', state='hidden')
     page.bring_to_front()
-    page.focus('#paletteBtn')
+    page.focus('#scanBtn')
     page.keyboard.press('/')
     assert page.evaluate("document.activeElement.id") == 'searchInput'
 
@@ -595,6 +601,7 @@ def test_saved_view_desktop_archive_and_history(ui_page):
     page.fill('#searchInput', 'ornekmarket')
     page.select_option('#scopeSelect', 'all')
     page.select_option('#sortSelect', 'size_desc')
+    page.click('#filterToggle')
     page.click('#saveView')
     page.fill('#choices input', 'market')
     page.click('#choiceOk')
@@ -659,6 +666,7 @@ def test_inbox_delete_leaves_archive_visible(ui_page):
     page.click('#deleteBtn')
     page.wait_for_selector('#confirmDialog[open]')
     assert page.inner_text('#confirmTitle').startswith('58 ')
+    assert '64 toplam · 58 gelen kutusunda' in page.inner_text('#confirmContent')
     confirm(page)
     page.wait_for_selector('#notice >> text=58 mail Çöp Kutusu')
     assert page.evaluate('a => state.data.gonderenler.find(g => g.gonderen === a).mail_sayisi', address) == 6
@@ -679,12 +687,12 @@ def test_late_protection_response_is_ignored(ui_page):
     }""")
     row(page, address).locator('.lock-btn').click()
     page.wait_for_function('!!window.releaseProtection')
-    page.select_option('#accountSelect', 'is@ornek.example')
+    page.click('#accountRows button[title="is@ornek.example"]')
     page.wait_for_selector('text=Henüz veri yok')
     page.evaluate('window.releaseProtection()')
     page.evaluate('() => new Promise(requestAnimationFrame)')
     assert address not in page.evaluate('state.protectedList.adresler')
-    page.select_option('#accountSelect', 'demo@ornek.example')
+    page.click('#accountRows button[title="demo@ornek.example"]')
     lock = row(page, address).locator('.lock-btn')
     lock.wait_for()
     assert lock.get_attribute('aria-pressed') == 'true'
@@ -702,6 +710,7 @@ def test_partial_scan_failure_retries_only_failed_account(ui_page, monkeypatch):
         return original(paths, full)
 
     monkeypatch.setattr(web, '_start_scan', start)
+    page.click('#scanMenuBtn')
     page.click('#fullScanAllBtn')
     page.wait_for_selector('#notice >> text=1/2 tamamlandı')
     assert 'is@ornek.example: test bağlantı hatası' in page.inner_text('#notice')
@@ -782,7 +791,7 @@ def test_live_summary_and_unsaved_settings(ui_browser, server_url, demo_mode):
         assert quota.input_value() == initial
         assert not page.evaluate('isSettingsDirty()')
         page.click('#sidebar a[href="/"]')
-        page.wait_for_selector('#accountSelect')
+        page.wait_for_selector('#accountRows button')
         assert len(dialogs) == 2
     finally:
         page.close()
@@ -828,6 +837,7 @@ def test_home_palette_and_menu(ui_browser, server_url, demo_mode, lang, home, me
         page.goto(f'{server_url}/?lang={lang}')
         page.wait_for_selector('#accountRows button')
         assert page.get_by_role('navigation', name=menu).count() == 1
+        page.click('#moreTools summary')
         page.click('#paletteBtn')
         assert page.locator('#choices').get_by_role('button', name=home, exact=True).count() == 1
     finally:
@@ -847,3 +857,95 @@ def test_settings_summary_timer_without_scan(ui_browser, server_url, demo_mode):
         assert page.input_value('[name=GMAIL_QUOTA_PER_MINUTE]') == '4321'
     finally:
         page.close()
+
+
+def test_minimum_window_rows_and_keyboard_focus(ui_browser, server_url, demo_mode):
+    context, page = _open(ui_browser, server_url, viewport={'width': 900, 'height': 600})
+    try:
+        assert page.is_visible('#sidebar') and not page.is_visible('#accountSelect')
+        assert page.evaluate("""() => {
+            const rows = [...document.querySelectorAll('.sender-row')].slice(0,2);
+            const top = document.querySelector('header').getBoundingClientRect().bottom;
+            const bottom = document.querySelector('.action-bar').getBoundingClientRect().top;
+            return scrollY === 0 && rows.length === 2 && rows.every(row => {
+              const rect = row.getBoundingClientRect();
+              return rect.top >= top && rect.bottom <= bottom;
+            });
+        }""")
+        page.locator('.sender-checkbox').first.focus()
+        page.keyboard.press('Space')
+        assert page.is_visible('#deleteBtn')
+        for key in ['Tab'] * 24 + ['Shift+Tab'] * 24:
+            page.keyboard.press(key)
+            page.wait_for_function("""() => {
+                const row = document.activeElement.closest('.sender-row');
+                if (!row) return false;
+                const rect = row.getBoundingClientRect();
+                return rect.top >= document.querySelector('header').getBoundingClientRect().bottom &&
+                  rect.bottom <= document.querySelector('.action-bar').getBoundingClientRect().top;
+            }""", timeout=1500)
+    finally:
+        context.close()
+
+
+def test_scan_options_keyboard_and_filter_count(ui_page):
+    page = ui_page
+    button = page.locator('#scanMenuBtn')
+    assert button.get_attribute('aria-haspopup') == 'menu'
+    assert page.inner_text('#scanScope') == 'Gelen kutusu, arşiv ve spam'
+    button.press('ArrowDown')
+    assert button.get_attribute('aria-expanded') == 'true'
+    assert page.evaluate('document.activeElement.id') == 'fullScanBtn'
+    page.keyboard.press('ArrowDown')
+    assert page.evaluate('document.activeElement.id') == 'scanAllBtn'
+    page.keyboard.press('Escape')
+    assert page.evaluate('document.activeElement.id') == 'scanMenuBtn'
+    assert button.get_attribute('aria-expanded') == 'false'
+    page.click('#filterToggle')
+    page.select_option('#linkFilter', 'with')
+    pick_multi(page, '#categorySelect', 'promosyon')
+    page.click('#filterToggle')
+    assert page.inner_text('#filterCount') == '2'
+    assert page.is_hidden('#extraFilters')
+
+
+def test_preview_target_tracks_reader_and_inline_panels(ui_page):
+    page = ui_page
+    page.set_default_timeout(4000)
+    page.set_viewport_size({'width': 1280, 'height': 800})
+    first = row(page, 'kampanya@ornekmarket.example').locator('[data-role=preview]')
+    second = row(page, 'haber@teknohafta.example').locator('[data-role=preview]')
+    first.click()
+    assert first.get_attribute('aria-controls') == 'reader'
+    assert first.get_attribute('aria-expanded') == 'true'
+    second.click()
+    assert first.get_attribute('aria-expanded') == 'false'
+    assert second.get_attribute('aria-expanded') == 'true'
+    page.select_option('#sortSelect', 'name_asc')
+    assert second.get_attribute('aria-expanded') == 'true'
+    page.click('#closeReader')
+    assert second.get_attribute('aria-expanded') == 'false'
+    page.set_viewport_size({'width': 900, 'height': 600})
+    first.click()
+    assert first.get_attribute('aria-expanded') == 'true'
+    assert first.evaluate("""btn => {
+        const panel = document.getElementById(btn.getAttribute('aria-controls'));
+        return panel.classList.contains('open') && panel.closest('.sender-item').contains(btn);
+    }""")
+    page.set_viewport_size({'width': 1280, 'height': 800})
+    page.wait_for_selector('.sender-preview.open', state='hidden')
+    assert first.get_attribute('aria-controls') == 'reader'
+    assert first.get_attribute('aria-expanded') == 'false'
+
+
+def test_all_nine_views_fit_390px(ui_browser, server_url, demo_mode):
+    context, page = _open(ui_browser, server_url, viewport={'width': 390, 'height': 844})
+    try:
+        assert page.locator('#accountSelect').bounding_box()['width'] >= 130
+        for path in ('', 'activity-log', 'settings', 'subscriptions', 'notifications', 'help',
+                     'combined', 'insights', 'detail?account=demo@ornek.example&sender=test@example.org&scope=inbox'):
+            if path:
+                page.goto(f'{server_url}/{path}')
+            assert page.evaluate('document.documentElement.scrollWidth') <= 390, path
+    finally:
+        context.close()

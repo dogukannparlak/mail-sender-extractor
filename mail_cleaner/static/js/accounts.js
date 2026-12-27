@@ -14,6 +14,7 @@ function renderAccounts() {
   $('accountLabel').hidden = select.hidden;
   $('removeAccountBtn').hidden = state.accounts.length === 0;
   $('reauthBtn').hidden = true;
+  $('scanMenuBtn').disabled = state.busy || !state.account;
   $('scanBtn').disabled = state.busy || !state.account;
   $('fullScanBtn').disabled = state.busy || !state.account;
   $('scanAllBtn').hidden = state.accounts.length < 2;

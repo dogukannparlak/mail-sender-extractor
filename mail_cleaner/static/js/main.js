@@ -109,3 +109,72 @@ const header = document.querySelector('header');
 new ResizeObserver(() => {
   document.documentElement.style.setProperty('--notice-top', (header.offsetHeight + 8) + 'px');
 }).observe(header);
+
+const scanMenu = $('scanMenu');
+const scanMenuButton = $('scanMenuBtn');
+const moreTools = $('moreTools');
+function scanOptions() {
+  return [...scanMenu.querySelectorAll('button:enabled:not([hidden])')];
+}
+function setScanMenu(open, last = false) {
+  scanMenu.hidden = !open;
+  scanMenuButton.setAttribute('aria-expanded', String(open));
+  if (open) {
+    moreTools.open = false;
+    scanOptions().at(last ? -1 : 0)?.focus();
+  }
+}
+scanMenuButton.onclick = () => setScanMenu(scanMenu.hidden);
+scanMenuButton.onkeydown = e => {
+  if (['ArrowDown','ArrowUp'].includes(e.key)) {
+    e.preventDefault();
+    setScanMenu(true, e.key === 'ArrowUp');
+  }
+};
+scanMenu.onkeydown = e => {
+  const options = scanOptions();
+  const index = options.indexOf(document.activeElement);
+  if (e.key === 'Tab') { setScanMenu(false); scanMenuButton.focus(); return; }
+  if (!['ArrowDown','ArrowUp','Home','End'].includes(e.key)) return;
+  e.preventDefault();
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? -1 : (index + (e.key === 'ArrowUp' ? -1 : 1)) % options.length;
+  options.at(next)?.focus();
+};
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || (scanMenu.hidden && !moreTools.open)) return;
+  e.stopImmediatePropagation();
+  if (moreTools.open) {
+    moreTools.open = false;
+    moreTools.querySelector('summary').focus();
+  } else {
+    setScanMenu(false);
+    scanMenuButton.focus();
+  }
+}, true);
+document.addEventListener('click', e => {
+  if (!e.target.closest('#scanMenuBtn')) setScanMenu(false);
+  if (!moreTools.contains(e.target) || e.target.closest('button')) moreTools.open = false;
+});
+$('filterToggle').onclick = () => {
+  const filters = $('extraFilters');
+  filters.hidden = !filters.hidden;
+  $('filterToggle').setAttribute('aria-expanded', String(!filters.hidden));
+};
+
+// Selecting a sender can enlarge the fixed action bar after the browser focused the row.
+function revealFocusedRow(resized = false) {
+  const row = document.activeElement.closest('.sender-row');
+  if (!row) return;
+  const bounds = row.getBoundingClientRect();
+  // A previously focused virtual row can be far away after a deliberate scroll.
+  if (resized && (bounds.bottom <= 0 || bounds.top >= innerHeight)) return;
+  const top = getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().bottom : 0;
+  const bottom = document.querySelector('.action-bar').getBoundingClientRect().top;
+  if (bounds.bottom > bottom) window.scrollBy(0, bounds.bottom - bottom + 5);
+  else if (bounds.top < top) window.scrollBy(0, bounds.top - top - 5);
+}
+document.addEventListener('focusin', () => revealFocusedRow());
+new ResizeObserver(([entry]) => {
+  document.documentElement.style.setProperty('--bar-height', (entry.target.offsetHeight + 8) + 'px');
+  revealFocusedRow(true);
+}).observe(document.querySelector('.action-bar'));

@@ -70,13 +70,13 @@ closest one.
 
 ### 4. Add the account in the app
 
-1. Click **+ Add account** at the top of the page.
+1. Open **•••** in the top toolbar and click **+ Add account**.
 2. Choose the `client_secret_….json` file from step 3.6.
 3. A Google window opens. Pick **the same account**, then:
    - "Google hasn't verified this app" appears because the project is in testing mode and only
      you use it. Click **Continue**.
    - Allow access to Gmail (read and change, so the app can move mail to Trash).
-4. Back in the app you see "<address> added". Click **Scan inbox**.
+4. Back in the app you see "<address> added". Click **Scan mail** to scan the inbox, archive and spam.
 
 The app stores that account's client file and sign-in token in `accounts/<address>/` (git
 ignores this folder). Deleted messages go to Gmail's **Trash**, not straight to permanent

@@ -17,6 +17,7 @@ async function deleteSenders(picked) {
     // Taramadaki sayı gelen kutusu, arşiv ve spam'i sayar; onayda seçilen kapsamın gerçek sayısı görünsün.
     $('deleteBtn').textContent = t('delete.counting');
     const count = await api('/api/count', { senders, scope });
+    const scanned = picked.reduce((sum, sender) => sum + sender.mail_sayisi, 0);
     const skipped = count.details.reduce((sum, d) => sum + (d.skipped || 0), 0);
     const scopeKey = scope === 'all' ? 'delete.scope_all' : 'delete.scope_inbox';
 
@@ -26,6 +27,9 @@ async function deleteSenders(picked) {
       lines: [
         t('dialog.account', { account: state.account }),
         t('delete.confirm_body', { senders: tn('unit.sender', picked.length), scope: t(scopeKey), mails: tn('unit.mail', count.total) }),
+        scanned !== count.total && t(scope === 'inbox' ? 'delete.inbox_total' : 'delete.scope_total',
+          {total: scanned, count: count.total}),
+        t('note.trash'),
         protectedLine(count),
         senders.length === 1 && el('label',{},future,' ', t('desk.filter_trash')),
         skipped ? t('delete.skipped', { mails: tn('unit.mail', skipped) }) : null,

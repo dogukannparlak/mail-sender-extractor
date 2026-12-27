@@ -94,3 +94,5 @@ body { margin-left:var(--rail); --accent-text:#b33434; --accent-soft:rgba(194,58
   body { --accent-text:#ff8a80; --accent-soft:rgba(255,138,128,.1); }
   #sidebar { --muted:#b0b0b5; }
 }
+
+main code, main h1, .hint { overflow-wrap:anywhere; word-break:break-word; max-width:100%; }

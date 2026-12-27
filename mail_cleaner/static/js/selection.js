@@ -14,6 +14,11 @@ function eligibleRows() {
 
 function updateSelection() {
   const picked = getSelected();
+  document.querySelector('.action-bar').classList.toggle('has-selection', picked.length > 0);
+  const count = state.categoryFilters.length +
+    [state.linkFilter, state.quietMonths, state.minPerWeek, state.smart].filter(Boolean).length;
+  $('filterCount').hidden = !count;
+  $('filterCount').textContent = count;
   const totalMail = picked.reduce((sum, g) => sum + g.mail_sayisi, 0);
   // Filtre değişince önceki seçimler gizli kalabilir; işleme girdiklerini açıkça göster.
   const hidden = picked.filter(g => !passesFilters(g)).length;
@@ -45,6 +50,7 @@ function updateSelection() {
 function setBusy(busy) {
   state.busy = busy;
   $('undoBtn').disabled = busy;
+  $('scanMenuBtn').disabled = busy || !state.account;
   $('scanBtn').disabled = busy || !state.account;
   $('fullScanBtn').disabled = busy || !state.account;
   $('scanAllBtn').disabled = busy;

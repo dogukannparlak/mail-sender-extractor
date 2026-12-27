@@ -8,35 +8,40 @@
 {% from '_icons.html' import icon %}
 {% include '_sidebar.html' %}
 <header>
-
   <div class="header-row">
-  {% include '_side_toggle.html' %}
-  <h1>{{ t('app.name') }}{% if demo %} <span class="demo-badge" title="{{ t('app.demo_badge_title') }}">DEMO</span>{% endif %}</h1>
-  <div class="account-bar">
-    <label for="accountSelect" id="accountLabel" hidden>{{ t('account.label') }}</label>
+    {% include '_side_toggle.html' %}
+    <h1 class="visually-hidden">{{ t('app.name') }}</h1>
+    {% if demo %}<span class="demo-badge" title="{{ t('app.demo_badge_title') }}">DEMO</span>{% endif %}
+    <label for="accountSelect" id="accountLabel" class="visually-hidden" hidden>{{ t('account.label') }}</label>
     <select id="accountSelect" hidden></select>
-    <button id="addAccountBtn" type="button" class="small-btn">{{ t('account.add') }}</button>
-    <button id="reauthBtn" type="button" class="small-btn" hidden title="{{ t('account.reauth_title') }}">{{ t('account.reauth') }}</button>
-    <button id="removeAccountBtn" type="button" class="small-btn" hidden>{{ t('account.remove') }}</button>
-  </div>
-  <span class="summary" id="grandTotal"></span>
-  <label class="language-pick" title="{{ t('lang.label') }}">{{ icon('language') }}<select id="languageSelect" aria-label="{{ t('lang.label') }}">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
-  </div>
-  <div class="header-row">
-  <div class="scan-actions">
-  <button id="previewToggle" class="secondary-btn" aria-controls="reader">{{ t('desk.preview') }}</button>
-  <button id="scanBtn" type="button" disabled>{{ t('scan.start') }}</button>
-  <button id="fullScanBtn" class="secondary-btn" type="button" disabled
-          title="{{ t('scan.full_title') }}">{{ t('scan.full') }}</button>
-  <button id="scanAllBtn" class="secondary-btn" type="button" hidden
-          title="{{ t('scan.all_title') }}">{{ t('scan.all') }}</button>
-  <button id="fullScanAllBtn" class="secondary-btn" type="button" hidden
-          title="{{ t('scan.full_all_title') }}">{{ t('scan.full_all') }}</button>
-  <button id="checkNewBtn" class="secondary-btn" type="button" disabled
-          title="{{ t('scan.check_title') }}">{{ t('scan.check') }}</button>
-  <button id="cancelScanBtn" class="secondary-btn danger-btn" type="button" hidden>{{ t('scan.cancel') }}</button>
-  </div>
-  <button id="paletteBtn" class="small-btn" title="{{ t('desk.commands') }}">⌘ K</button>
+    <input type="search" id="searchInput" placeholder="{{ t('search.placeholder') }}" aria-label="{{ t('search.label') }}" autocomplete="off">
+    <div class="scan-actions">
+      <button id="scanBtn" type="button" aria-describedby="scanScope" disabled>{{ t('scan.start') }}</button>
+      <button id="scanMenuBtn" disabled aria-label="{{ t('scan.options') }}" title="{{ t('scan.options') }}"
+              aria-haspopup="menu" aria-expanded="false" aria-controls="scanMenu">▾</button>
+      <div id="scanMenu" role="menu" aria-labelledby="scanMenuBtn" hidden>
+        <button role="menuitem" id="fullScanBtn" class="secondary-btn" type="button" disabled
+                title="{{ t('scan.full_title') }}">{{ t('scan.full') }}</button>
+        <button role="menuitem" id="scanAllBtn" class="secondary-btn" type="button" hidden
+                title="{{ t('scan.all_title') }}">{{ t('scan.all') }}</button>
+        <button role="menuitem" id="fullScanAllBtn" class="secondary-btn" type="button" hidden
+                title="{{ t('scan.full_all_title') }}">{{ t('scan.full_all') }}</button>
+        <button role="menuitem" id="checkNewBtn" class="secondary-btn" type="button" disabled
+                title="{{ t('scan.check_title') }}">{{ t('scan.check') }}</button>
+      </div>
+    </div>
+    <button id="cancelScanBtn" class="secondary-btn danger-btn" type="button" hidden>{{ t('scan.cancel') }}</button>
+    <details id="moreTools">
+      <summary aria-label="{{ t('desk.commands') }}" title="{{ t('desk.commands') }}">•••</summary>
+      <div class="more-tools">
+        <button id="paletteBtn" class="small-btn">{{ t('desk.commands') }} · ⌘ K</button>
+        <button id="previewToggle" class="small-btn" aria-expanded="false" aria-controls="reader">{{ t('desk.preview') }}</button>
+        <button id="addAccountBtn" type="button" class="small-btn">{{ t('account.add') }}</button>
+        <button id="reauthBtn" type="button" class="small-btn" hidden title="{{ t('account.reauth_title') }}">{{ t('account.reauth') }}</button>
+        <button id="removeAccountBtn" type="button" class="small-btn" hidden>{{ t('account.remove') }}</button>
+        <label class="language-pick" title="{{ t('lang.label') }}">{{ icon('language') }}<select id="languageSelect" aria-label="{{ t('lang.label') }}">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      </div>
+    </details>
   </div>
 </header>
 <aside id="reader" hidden>
@@ -45,16 +50,39 @@
 </aside>
 
 <main{% if check_on_open %} data-check-on-open="1"{% endif %}>
-  <div id="mailSummary" role="status" hidden></div>
+  <div class="scan-summary">
+    <strong id="grandTotal"></strong>
+    <span id="scanScope">{{ t('scan.scope') }}</span>
+    <div id="mailSummary" role="status" hidden></div>
+  </div>
   <div id="notice" role="status" aria-live="polite"></div>
-
-  <p class="note">
-    {{ t('note.trash') | safe }}
-  </p>
-
   <div class="toolbar">
     <label class="tool"><input type="checkbox" id="selectAll"> <span id="selectAllLabel">{{ t('select.all') }}</span></label>
-    <input type="search" id="searchInput" placeholder="{{ t('search.placeholder') }}" aria-label="{{ t('search.label') }}" autocomplete="off">
+    <button id="filterToggle" class="small-btn" aria-expanded="false" aria-controls="extraFilters">{{ t('filter.toggle') }} <span id="filterCount" class="count-badge" hidden></span></button>
+    <span class="tool">
+      <label class="visually-hidden" for="viewSelect">{{ t('view.label') }}</label>
+      <select id="viewSelect">
+        <option value="address">{{ t('view.address') }}</option>
+        <option value="domain">{{ t('view.domain') }}</option>
+      </select>
+    </span>
+    <span class="tool">
+      <label class="visually-hidden" for="sortSelect">{{ t('sort.label') }}</label>
+      <select id="sortSelect">
+        <option value="count_desc">{{ t('sort.count_desc') }}</option>
+        <option value="count_asc">{{ t('sort.count_asc') }}</option>
+        <option value="size_desc">{{ t('desk.size_down') }}</option>
+        <option value="size_asc">{{ t('desk.size_up') }}</option>
+        <option value="last_desc">{{ t('sort.last_desc') }}</option>
+        <option value="last_asc">{{ t('sort.last_asc') }}</option>
+        <option value="name_asc">{{ t('sort.name_asc') }}</option>
+        <option value="name_desc">{{ t('sort.name_desc') }}</option>
+        <option value="members_desc" data-domain-only hidden disabled>{{ t('sort.members_desc') }}</option>
+        <option value="members_asc" data-domain-only hidden disabled>{{ t('sort.members_asc') }}</option>
+      </select>
+    </span>
+  </div>
+  <div class="toolbar" id="extraFilters" hidden>
     <span class="tool" id="unsubFilterWrap" hidden>
       <label for="linkFilter">{{ t('filter.link') }}</label>
       <select id="linkFilter">
@@ -90,28 +118,6 @@
         </div>
       </details>
     </span>
-    <span class="tool">
-      <label for="viewSelect">{{ t('view.label') }}</label>
-      <select id="viewSelect">
-        <option value="address">{{ t('view.address') }}</option>
-        <option value="domain">{{ t('view.domain') }}</option>
-      </select>
-    </span>
-    <span class="tool">
-      <label for="sortSelect">{{ t('sort.label') }}</label>
-      <select id="sortSelect">
-        <option value="count_desc">{{ t('sort.count_desc') }}</option>
-        <option value="count_asc">{{ t('sort.count_asc') }}</option>
-        <option value="size_desc">{{ t('desk.size_down') }}</option>
-        <option value="size_asc">{{ t('desk.size_up') }}</option>
-        <option value="last_desc">{{ t('sort.last_desc') }}</option>
-        <option value="last_asc">{{ t('sort.last_asc') }}</option>
-        <option value="name_asc">{{ t('sort.name_asc') }}</option>
-        <option value="name_desc">{{ t('sort.name_desc') }}</option>
-        <option value="members_desc" data-domain-only hidden disabled>{{ t('sort.members_desc') }}</option>
-        <option value="members_asc" data-domain-only hidden disabled>{{ t('sort.members_asc') }}</option>
-      </select>
-    </span>
     <select id="smart" aria-label="{{ t('desk.smart') }}">
       <option value="">{{ t('desk.smart') }}</option>
       <option value="large">{{ t('desk.large') }}</option>
@@ -122,12 +128,12 @@
     <button class="small-btn" id="dropView" hidden>{{ t('desk.remove') }}</button>
     <button class="small-btn" id="resetView" title="{{ t('desk.reset') }}" aria-label="{{ t('desk.reset') }}">↺</button>
   </div>
-
   <div id="senders"><p class="empty-state">{{ t('common.loading') }}</p></div>
 </main>
 
 <div class="action-bar">
   <span id="selectedInfo" aria-live="polite">{{ t('select.none') }}</span>
+  <label for="scopeSelect" class="scope-label">{{ t('scope.label') }}</label>
   <select id="scopeSelect" aria-label="{{ t('scope.label') }}">
     <option value="inbox"{% if default_scope == 'inbox' %} selected{% endif %}>{{ t('scope.inbox') }}</option>
     <option value="all"{% if default_scope == 'all' %} selected{% endif %}>{{ t('scope.all') }}</option>

@@ -71,13 +71,13 @@ gir. Google menü adlarını zaman zaman değiştiriyor; ad farklıysa en yakın
 
 ### 4. Hesabı uygulamaya ekle
 
-1. Sayfanın üstündeki **+ Hesap ekle**'ye bas.
+1. Üst çubukta **•••** menüsünden **+ Hesap ekle** seçeneğini aç.
 2. 3.6'da indirdiğin `client_secret_….json` dosyasını seç.
 3. Google penceresi açılır. **Aynı hesabı** seç, sonra:
    - "Google bu uygulamayı doğrulamadı" uyarısı çıkar; proje test modunda ve yalnız sen
      kullanıyorsun. **Devam**'a bas.
    - Gmail erişimine izin ver (okuma ve değiştirme: uygulama mailleri Çöp Kutusu'na taşıyabilsin).
-4. Uygulamaya döndüğünde "<adres> eklendi" yazar. **Gelen Kutusunu Tara**'ya bas.
+4. Uygulamaya döndüğünde "<adres> eklendi" yazar. Gelen kutusu, arşiv ve spam için **Postaları tara** düğmesine bas.
 
 Uygulama o hesabın istemci dosyasını ve giriş anahtarını `accounts/<adres>/` klasörüne koyar (git
 bu klasörü yok sayar). Silinen mailler doğrudan kalıcı olarak silinmez, Gmail'in **Çöp Kutusu**'na

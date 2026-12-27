@@ -19,10 +19,10 @@
     {% if summary | length > 1 %}
     <details class="month-history">
       <summary>{{ t('log.month_history') }}</summary>
-      <table>
+      <div class="table-wrap"><table>
         <thead><tr><th>{{ t('log.col_month') }}</th><th>{{ t('log.col_cleaned') }}</th><th>{{ t('log.col_restored') }}</th><th>{{ t('log.col_unsubscribed') }}</th></tr></thead>
         <tbody>{% for m in summary[1:] %}<tr><td>{{ t('month.' ~ m.ay) }} {{ m.yil }}</td><td>{{ m.temizlenen }}</td><td>{{ m.geri_alinan }}</td><td>{{ m.cikis }}</td></tr>{% endfor %}</tbody>
-      </table>
+      </table></div>
     </details>
     {% endif %}
   </section>
